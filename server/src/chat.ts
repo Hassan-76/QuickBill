@@ -4,6 +4,7 @@ import { SYSTEM_PROMPT, TOOLS, TOOL_NAMES } from "./agent-config.js";
 import { estimateCostUsd, type ServerConfig } from "./config.js";
 import { verifyLicense } from "./license.js";
 import type { CounterStore } from "./store.js";
+import type { KeyObject } from "node:crypto";
 
 type CreateParams = Anthropic.Beta.MessageCreateParamsNonStreaming;
 type BetaMessage = Anthropic.Beta.BetaMessage;
@@ -17,6 +18,12 @@ export interface ChatDeps {
   now?: () => Date;
   /** One JSON line per request. Never receives message content. */
   log?: (entry: Record<string, unknown>) => void;
+  /**
+   * Licence public key override. Only the local dev server sets it, for
+   * evals signed with a throwaway key (EVAL_LICENSE_PUBLIC_KEY). The Vercel
+   * entry points never do.
+   */
+  licenseKey?: KeyObject;
 }
 
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -228,7 +235,7 @@ export async function handleChat(request: Request, deps: ChatDeps): Promise<Resp
       throw new RequestError(400, "invalid_json", "Body must be a JSON object");
     }
 
-    const lic = verifyLicense(body.license, now());
+    const lic = verifyLicense(body.license, now(), deps.licenseKey);
     if (!lic.ok) throw new RequestError(401, lic.reason, "This licence can't use the AI assistant.");
     const machine = lic.license.machine;
     entry.machine = machineTag(machine);

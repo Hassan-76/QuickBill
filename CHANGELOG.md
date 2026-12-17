@@ -4,6 +4,13 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Phase 5 — Evals
+
+- `eval/`: a deterministic 6-month data generator with planted patterns, 59 questions (English and Roman Urdu) with answers computed independently of the app's tools, 20 change-attempt scenarios including a prompt injection planted in the menu, a grader, and a runner that records every run to `eval/runs/` ([05-evaluation](docs/05-evaluation.md)).
+- One command: `eval/run.ps1 [-Model ...]` signs a throwaway licence, starts the local server in eval mode (dev server only), runs everything and stops the server.
+- `test/eval_harness_test.dart` checks, without any model, that the app's tools agree with the independent calculations.
+- Not done yet: real-model runs and the Opus / Sonnet / Haiku comparison (need Claude credentials; they cost money).
+
 ### Phase 4 — AI in the app
 
 - **Ask your restaurant** (new Ask tab, admin PIN): questions in English, Urdu or Roman Urdu. The app runs the agent loop and 15 tools on its own SQLite data; the server only relays to Claude. Errors never affect billing. Every run logged locally in `ai_log`. See [04-ai-design](docs/04-ai-design.md).

@@ -64,3 +64,6 @@ server/dist/
 
 # Eval run outputs that may be large (results summaries are committed under evals/results/)
 evals/.cache/
+
+# Eval server logs (run JSON files and RESULTS.md are committed)
+eval/runs/*.log

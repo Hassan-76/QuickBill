@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SYSTEM_PROMPT, TOOLS } from "../src/agent-config.js";
 import { handleChat, machineTag, type ChatDeps } from "../src/chat.js";
@@ -13,7 +14,7 @@ const LICENSE = makeLicense(privateKey, { m: MACHINE, r: "Test Cafe", e: null })
 
 // Verify with the test key instead of the real one.
 const realVerify = licenseModule.verifyLicense;
-vi.spyOn(licenseModule, "verifyLicense").mockImplementation((lic, now) => realVerify(lic, now, publicKey));
+vi.spyOn(licenseModule, "verifyLicense").mockImplementation((lic, now, key) => realVerify(lic, now, key ?? publicKey));
 
 const CONTEXT = { today: "2026-12-17", weekday: "Thursday", time: "21:05", currency: "Rs.", restaurant: "Test Cafe" };
 
@@ -247,6 +248,26 @@ describe("config", () => {
       const schema = t.input_schema as unknown as { properties: object; required: string[]; additionalProperties: boolean };
       expect(schema.additionalProperties).toBe(false);
       expect([...schema.required].sort()).toEqual(Object.keys(schema.properties).sort());
+    }
+  });
+});
+
+describe("eval licence key (dev server only)", () => {
+  it("accepts a licence signed with the injected key, refuses it without", async () => {
+    const evalKeys = testKeys();
+    const raw = Buffer.from(evalKeys.publicKey.export({ format: "jwk" }).x!, "base64url").toString("base64");
+    const license = makeLicense(evalKeys.privateKey, { m: "E0A10-00000-00000-00001", r: "Eval", e: null });
+    const body = { license, context: CONTEXT, messages: [] };
+    const withKey = await handleChat(post(body), { ...deps, licenseKey: licenseModule.keyFromBase64(raw) });
+    expect(withKey.status).toBe(400); // past the licence check, stopped by input validation
+    expect(createMessage).not.toHaveBeenCalled();
+    const without = await handleChat(post(body), deps);
+    expect(without.status).toBe(401);
+  });
+
+  it("is never wired into the Vercel entry points", () => {
+    for (const f of ["api/chat.ts", "api/health.ts", "src/deps.ts"]) {
+      expect(readFileSync(f, "utf8")).not.toMatch(/EVAL_LICENSE|licenseKey/);
     }
   });
 });
