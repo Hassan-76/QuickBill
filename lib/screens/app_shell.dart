@@ -8,6 +8,7 @@ import 'bill_screen.dart';
 import 'kitchen_screen.dart';
 import 'history_screen.dart';
 import 'manage_menu_screen.dart';
+import 'ask_screen.dart';
 import 'cart_screen.dart';
 import '../services/pin_service.dart';
 import '../widgets/pin_dialog.dart';
@@ -34,6 +35,7 @@ class _AppShellState extends State<AppShell> {
         icon: Icon(Icons.soup_kitchen_outlined), label: 'Kitchen'),
     NavigationDestination(icon: Icon(Icons.history), label: 'History'),
     NavigationDestination(icon: Icon(Icons.tune), label: 'Manage'),
+    NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), label: 'Ask'),
   ];
 
   // Extra license check point #1 — runs when opening Inventory or Manage.
@@ -47,8 +49,8 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _onTabSelected(int index) async {
-    // Inventory Tab (2) and Manage Tab (4) require valid license & Admin PIN
-    if (index == 2 || index == 4) {
+    // Kitchen (2), Manage (4) and Ask (5) require a valid licence & Admin PIN
+    if (index == 2 || index == 4 || index == 5) {
       if (!await _reCheckLicense()) return;
 
       if (await _pinService.isPinSet()) {
@@ -74,6 +76,8 @@ class _AppShellState extends State<AppShell> {
         return HistoryScreen(restaurantName: widget.restaurantName);
       case 4:
         return const ManageMenuScreen();
+      case 5:
+        return AskScreen(restaurantName: widget.restaurantName);
       default:
         return const MenuScreen();
     }
@@ -153,6 +157,9 @@ class _AppShellState extends State<AppShell> {
                     icon: Icon(Icons.history), label: Text('History')),
                 NavigationRailDestination(
                     icon: Icon(Icons.tune), label: Text('Manage')),
+                NavigationRailDestination(
+                    icon: Icon(Icons.auto_awesome_outlined),
+                    label: Text('Ask')),
               ],
             ),
 
@@ -270,6 +277,8 @@ class _AppShellState extends State<AppShell> {
         return 'Order History';
       case 4:
         return 'Manage Menu';
+      case 5:
+        return 'Ask your restaurant';
       default:
         return 'QuickBill';
     }

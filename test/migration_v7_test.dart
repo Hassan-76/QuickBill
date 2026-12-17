@@ -112,5 +112,10 @@ void main() {
     // Dish stock untouched
     final inv = await DatabaseHelper.instance.getInventory('5');
     expect(inv!['currentStock'], 12);
+
+    // The same upgrade continues to v8 and adds the AI tables, empty.
+    expect(await db.getVersion(), DatabaseHelper.schemaVersion);
+    expect(await db.query('ai_log'), isEmpty);
+    expect(await db.query('ai_suggestions'), isEmpty);
   });
 }

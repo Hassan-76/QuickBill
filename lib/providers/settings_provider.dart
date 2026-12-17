@@ -17,12 +17,18 @@ class SettingsProvider with ChangeNotifier {
   // Number of dine-in tables shown in the table picker (1..kMaxTables)
   static const int kMaxTables = 60;
   int _tableCount = 12;
+  String _aiServerUrl = '';
 
   int get paperWidthMm => _paperWidthMm;
   String get currencySymbol => _currencySymbol;
   bool get showQrCode => _showQrCode;
   ThemeMode get themeMode => _themeMode;
   int get tableCount => _tableCount;
+
+  /// Base URL of the owner's AI server, e.g. https://quickbill-ai.vercel.app.
+  /// Empty = the AI assistant is off. Billing never depends on it.
+  String get aiServerUrl => _aiServerUrl;
+  bool get aiEnabled => _aiServerUrl.isNotEmpty;
 
   SettingsProvider() {
     _load();
@@ -40,6 +46,7 @@ class SettingsProvider with ChangeNotifier {
     }
     _showQrCode = prefs.getBool('show_qr_code') ?? true;
     _tableCount = (prefs.getInt('table_count') ?? 12).clamp(1, kMaxTables);
+    _aiServerUrl = prefs.getString('ai_server_url') ?? '';
     
     final themeIndex = prefs.getInt('theme_mode') ?? 0;
     _themeMode = ThemeMode.values[themeIndex];
@@ -66,6 +73,26 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('show_qr_code', show);
+  }
+
+  /// Saves the AI server URL. Returns an error message, or null if saved.
+  /// Only https is accepted, except http on this computer (for development).
+  Future<String?> setAiServerUrl(String url) async {
+    final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
+    if (clean.isNotEmpty) {
+      final uri = Uri.tryParse(clean);
+      final local = uri != null &&
+          uri.scheme == 'http' &&
+          (uri.host == 'localhost' || uri.host == '127.0.0.1');
+      if (uri == null || uri.host.isEmpty || (uri.scheme != 'https' && !local)) {
+        return 'Use an https:// address (or http://localhost for testing).';
+      }
+    }
+    _aiServerUrl = clean;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('ai_server_url', clean);
+    return null;
   }
 
   Future<void> setTableCount(int count) async {

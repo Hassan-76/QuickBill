@@ -152,6 +152,10 @@ class LicenseService {
     }
   }
 
+  /// The saved licence string, sent to the AI server as proof of licence.
+  /// Null if none is saved (e.g. a debug build that skipped activation).
+  Future<String?> savedLicenseString() async => (await _loadSaved())?.trim();
+
   /// Loads and re-verifies the saved license.  Returns status with details.
   Future<LicenseStatus> checkSavedLicense() async {
     if (kDebugMode) {

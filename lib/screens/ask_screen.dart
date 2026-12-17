@@ -1,0 +1,385 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../ai/assistant.dart';
+import '../ai/restaurant_tools.dart';
+import '../license_service.dart';
+import '../providers/settings_provider.dart';
+
+/// "Ask your restaurant": questions in English, Urdu or Roman Urdu, answered
+/// from this PC's own data (ADR-007). PIN-gated by the app shell.
+class AskScreen extends StatefulWidget {
+  const AskScreen({super.key, required this.restaurantName, this.assistantOverride});
+
+  final String restaurantName;
+
+  /// Tests inject an assistant with a fake server.
+  final Assistant? assistantOverride;
+
+  @override
+  State<AskScreen> createState() => _AskScreenState();
+}
+
+class _Turn {
+  _Turn(this.question);
+  final String question;
+  AssistantReply? reply;
+}
+
+class _AskScreenState extends State<AskScreen> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  final List<_Turn> _turns = [];
+  Assistant? _assistant;
+  String _builtFor = '';
+  bool _busy = false;
+
+  static const examples = [
+    'Aaj kitni sale hui?',
+    'Top 5 items this week',
+    'Which hours are busiest?',
+    "What's running low in the kitchen?",
+    'Compare this week with last week',
+    'Kaunsi deal sab se zyada bikti hai?',
+  ];
+
+  Assistant _assistantFor(SettingsProvider settings) {
+    if (widget.assistantOverride != null) return widget.assistantOverride!;
+    if (_assistant == null || _builtFor != settings.aiServerUrl) {
+      _builtFor = settings.aiServerUrl;
+      _assistant = Assistant(
+        client: AiClient(baseUrl: settings.aiServerUrl),
+        tools: RestaurantTools(),
+        licenseString: () => LicenseService().savedLicenseString(),
+        context: () => AssistantContext(
+          now: DateTime.now(),
+          currency: settings.currencySymbol,
+          restaurant: widget.restaurantName,
+        ),
+      );
+    }
+    return _assistant!;
+  }
+
+  Future<void> _send(String text) async {
+    final q = text.trim();
+    if (q.isEmpty || _busy) return;
+    final settings = context.read<SettingsProvider>();
+    final assistant = _assistantFor(settings);
+    final turn = _Turn(q);
+    setState(() {
+      _turns.add(turn);
+      _busy = true;
+      _input.clear();
+    });
+    _scrollToEnd();
+    final reply = await assistant.ask(q);
+    if (!mounted) return;
+    setState(() {
+      turn.reply = reply;
+      _busy = false;
+    });
+    _scrollToEnd();
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(_scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    });
+  }
+
+  void _newConversation() {
+    _assistant?.reset();
+    widget.assistantOverride?.reset();
+    setState(_turns.clear);
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final scheme = Theme.of(context).colorScheme;
+    if (!settings.aiEnabled && widget.assistantOverride == null) {
+      return _SetupCard(onSave: (url) => settings.setAiServerUrl(url));
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+          child: Row(
+            children: [
+              Icon(Icons.lock_outline, size: 16, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  "Answers come from this computer's sales data. Customer names and numbers are never sent, so don't type them here.",
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
+              ),
+              IconButton(
+                key: const Key('askSettings'),
+                tooltip: 'AI server',
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => _editServer(context, settings),
+              ),
+              IconButton(
+                key: const Key('askNew'),
+                tooltip: 'New conversation',
+                icon: const Icon(Icons.add_comment_outlined),
+                onPressed: _busy ? null : _newConversation,
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _turns.isEmpty
+              ? _Examples(onPick: _send)
+              : ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _turns.length,
+                  itemBuilder: (_, i) => _TurnView(turn: _turns[i]),
+                ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('askInput'),
+                    controller: _input,
+                    enabled: !_busy,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: _send,
+                    decoration: const InputDecoration(
+                      hintText: 'Ask about sales, items, stock or deals…',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  key: const Key('askSend'),
+                  onPressed: _busy ? null : () => _send(_input.text),
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.send),
+                  label: const Text('Ask'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editServer(BuildContext context, SettingsProvider settings) async {
+    final ctrl = TextEditingController(text: settings.aiServerUrl);
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('AI server'),
+          content: SizedBox(
+            width: 420,
+            child: TextField(
+              controller: ctrl,
+              decoration: InputDecoration(
+                labelText: 'Server address',
+                hintText: 'https://your-server.vercel.app',
+                helperText: 'Leave empty to turn the assistant off.',
+                errorText: error,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                final e = await settings.setAiServerUrl(ctrl.text);
+                if (e != null) {
+                  setLocal(() => error = e);
+                } else if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Examples extends StatelessWidget {
+  const _Examples({required this.onPick});
+  final void Function(String) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.auto_awesome, size: 40, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 12),
+            Text('Ask your restaurant', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            const Text('English, Urdu or Roman Urdu. Every number comes from your own records.'),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final e in _AskScreenState.examples)
+                  ActionChip(label: Text(e), onPressed: () => onPick(e)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TurnView extends StatelessWidget {
+  const _TurnView({required this.turn});
+  final _Turn turn;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final reply = turn.reply;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8, left: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: SelectableText(turn.question,
+                style: TextStyle(color: scheme.onPrimaryContainer)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 16, right: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: reply?.isError == true
+                  ? scheme.errorContainer
+                  : scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: reply == null
+                ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(width: 10),
+                    Text('Looking at your records…'),
+                  ])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SelectableText(reply.text),
+                      if (reply.toolsUsed.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Checked: ${reply.toolsUsed.toSet().map((t) => t.replaceAll('_', ' ')).join(', ')}',
+                          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SetupCard extends StatefulWidget {
+  const _SetupCard({required this.onSave});
+  final Future<String?> Function(String) onSave;
+
+  @override
+  State<_SetupCard> createState() => _SetupCardState();
+}
+
+class _SetupCardState extends State<_SetupCard> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Card(
+          margin: const EdgeInsets.all(24),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('AI assistant is off', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const Text(
+                  'The assistant answers questions about your sales, items and stock. '
+                  'It needs the internet and your AI server address. Billing never needs either.',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('aiServerUrl'),
+                  controller: _ctrl,
+                  decoration: InputDecoration(
+                    labelText: 'AI server address',
+                    hintText: 'https://your-server.vercel.app',
+                    errorText: _error,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    key: const Key('aiServerSave'),
+                    onPressed: () async {
+                      final e = await widget.onSave(_ctrl.text);
+                      if (mounted) setState(() => _error = e);
+                    },
+                    child: const Text('Turn on'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

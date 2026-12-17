@@ -10,6 +10,7 @@ import '../models/cart_item.dart';
 import '../models/receipt.dart';
 import 'order_service.dart';
 import 'schema_v7.dart';
+import 'schema_v8.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -18,7 +19,7 @@ class DatabaseHelper {
   DatabaseHelper._init();
 
   /// Current schema version. See `onUpgrade` and lib/services/schema_v7.dart.
-  static const int schemaVersion = 7;
+  static const int schemaVersion = 8;
 
   /// Opens the database once. Concurrent first callers share one open.
   Future<Database> get database => _database ??= _initDB('quickbill.db');
@@ -193,6 +194,9 @@ class DatabaseHelper {
           await importOrSeedMenu(db);
           await backfillOrderItems(db);
         }
+        if (oldVersion < 8) {
+          await createV8Tables(db);
+        }
       },
     );
   }
@@ -252,6 +256,7 @@ class DatabaseHelper {
 
     await createV7Tables(db);
     await importOrSeedMenu(db);
+    await createV8Tables(db);
   }
 
   // ===========================================================================
