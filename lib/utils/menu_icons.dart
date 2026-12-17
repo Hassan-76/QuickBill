@@ -1,104 +1,53 @@
 import 'package:flutter/material.dart';
 
-/// Returns a contextual icon for a fragrance/product based on its name and category.
+/// Returns an icon for a menu item, from keywords in its name, then its
+/// category. Unknown items get a generic dish icon.
 IconData getMenuItemIcon(String name, String category) {
-  final lowerName = name.toLowerCase();
+  final n = name.toLowerCase();
+  bool has(List<String> words) => words.any(n.contains);
 
-  // Name keywords for fragrances
-  if (lowerName.contains('oud') ||
-      lowerName.contains('wood') ||
-      lowerName.contains('cedar') ||
-      lowerName.contains('sandal')) {
-    return Icons.spa;
+  if (has(['deal', 'combo', 'family', 'platter'])) return Icons.local_offer;
+  if (has(['burger', 'zinger', 'smash'])) return Icons.lunch_dining;
+  if (has(['biryani', 'pulao', 'rice'])) return Icons.rice_bowl;
+  if (has(['karahi', 'handi', 'curry', 'qorma', 'nihari'])) {
+    return Icons.soup_kitchen;
   }
-  if (lowerName.contains('rose') ||
-      lowerName.contains('jasmine') ||
-      lowerName.contains('bloom') ||
-      lowerName.contains('blossom') ||
-      lowerName.contains('floral') ||
-      lowerName.contains('orchid') ||
-      lowerName.contains('lavender')) {
-    return Icons.local_florist;
+  if (has(['tikka', 'kebab', 'kabab', 'bbq', 'boti', 'grill'])) {
+    return Icons.outdoor_grill;
   }
-  if (lowerName.contains('musk') ||
-      lowerName.contains('amber') ||
-      lowerName.contains('oil') ||
-      lowerName.contains('attar') ||
-      lowerName.contains('droplet') ||
-      lowerName.contains('pure')) {
-    return Icons.water_drop;
+  if (has(['roll', 'paratha', 'wrap', 'shawarma'])) return Icons.kebab_dining;
+  if (has(['fries', 'chips'])) return Icons.fastfood;
+  if (has(['naan', 'roti', 'bread'])) return Icons.bakery_dining;
+  if (has(['salad', 'raita'])) return Icons.eco;
+  if (has(['pizza'])) return Icons.local_pizza;
+  if (has(['chai', 'tea', 'coffee'])) return Icons.coffee;
+  if (has(['ice cream', 'kheer', 'dessert', 'halwa', 'gulab'])) {
+    return Icons.icecream;
   }
-  if (lowerName.contains('mist') ||
-      lowerName.contains('spray') ||
-      lowerName.contains('breeze') ||
-      lowerName.contains('air') ||
-      lowerName.contains('fresh')) {
-    return Icons.air;
-  }
-  if (lowerName.contains('aventus') ||
-      lowerName.contains('sauvage') ||
-      lowerName.contains('bleu') ||
-      lowerName.contains('homme') ||
-      lowerName.contains('man') ||
-      lowerName.contains('men')) {
-    return Icons.male;
-  }
-  if (lowerName.contains('femme') ||
-      lowerName.contains('woman') ||
-      lowerName.contains('women') ||
-      lowerName.contains('miss') ||
-      lowerName.contains('queen')) {
-    return Icons.female;
-  }
-  if (lowerName.contains('baccarat') ||
-      lowerName.contains('roughe') ||
-      lowerName.contains('royal') ||
-      lowerName.contains('crystal') ||
-      lowerName.contains('sapphire') ||
-      lowerName.contains('diamond') ||
-      lowerName.contains('luxury') ||
-      lowerName.contains('gold')) {
-    return Icons.diamond_outlined;
-  }
-  if (lowerName.contains('set') ||
-      lowerName.contains('gift') ||
-      lowerName.contains('box') ||
-      lowerName.contains('discovery') ||
-      lowerName.contains('pack')) {
-    return Icons.card_giftcard;
-  }
-  if (lowerName.contains('tobacco') ||
-      lowerName.contains('vanille') ||
-      lowerName.contains('vanilla') ||
-      lowerName.contains('smoke')) {
-    return Icons.flare;
+  if (has(['drink', 'margarita', 'lassi', 'water', 'juice', 'shake', 'cola'])) {
+    return Icons.local_drink;
   }
 
-  // Category fallback
-  switch (category.trim()) {
-    case "Men's Perfumes":
-    case "Men's Fragrances":
-    case 'Men':
-      return Icons.male;
-    case "Women's Perfumes":
-    case "Women's Fragrances":
-    case 'Women':
-      return Icons.female;
-    case 'Unisex Fragrances':
-    case 'Unisex':
-      return Icons.auto_awesome;
-    case 'Attars & Oils':
-    case 'Attars':
-    case 'Oils':
-      return Icons.water_drop;
-    case 'Body Mists & Sprays':
-    case 'Body Mists':
-    case 'Mists':
-      return Icons.air;
-    case 'Gift Sets':
-    case 'Sets':
-      return Icons.card_giftcard;
+  switch (category.trim().toLowerCase()) {
+    case 'burgers':
+      return Icons.lunch_dining;
+    case 'biryani & rice':
+    case 'rice':
+      return Icons.rice_bowl;
+    case 'karahi & bbq':
+    case 'bbq':
+      return Icons.outdoor_grill;
+    case 'rolls & sides':
+    case 'sides':
+      return Icons.fastfood;
+    case 'drinks':
+    case 'beverages':
+      return Icons.local_drink;
+    case 'desserts':
+      return Icons.icecream;
+    case 'deals':
+      return Icons.local_offer;
     default:
-      return Icons.auto_awesome;
+      return Icons.restaurant;
   }
 }

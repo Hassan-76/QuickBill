@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item.dart';
 import '../models/inventory_item.dart';
+import '../data/default_menu.dart';
 import '../models/menu_item.dart';
 import '../models/stock_transaction.dart';
 import '../services/database_helper.dart';
@@ -63,24 +64,7 @@ class InventoryProvider with ChangeNotifier {
 
       // If empty (fresh install before MenuProvider finishes), load defaults
       if (menuMap.isEmpty) {
-        const defaultItems = [
-          {'id': '1', 'name': 'Royal Oud (100ml)', 'price': 6500.0, 'category': "Men's Perfumes"},
-          {'id': '2', 'name': 'Sauvage Impression (100ml)', 'price': 5800.0, 'category': "Men's Perfumes"},
-          {'id': '3', 'name': 'Aventus Noir (100ml)', 'price': 7200.0, 'category': "Men's Perfumes"},
-          {'id': '4', 'name': 'Bleu Sapphire (50ml)', 'price': 4500.0, 'category': "Men's Perfumes"},
-          {'id': '5', 'name': 'Velvet Rose & Jasmine (100ml)', 'price': 5500.0, 'category': "Women's Perfumes"},
-          {'id': '6', 'name': 'Vanilla Bloom (50ml)', 'price': 4200.0, 'category': "Women's Perfumes"},
-          {'id': '7', 'name': 'Miss Essence (100ml)', 'price': 6000.0, 'category': "Women's Perfumes"},
-          {'id': '8', 'name': 'Midnight Amber (50ml)', 'price': 4800.0, 'category': "Women's Perfumes"},
-          {'id': '9', 'name': 'Baccarat Rouge Vibe (50ml)', 'price': 8500.0, 'category': 'Unisex Fragrances'},
-          {'id': '10', 'name': 'Tobacco Vanille (100ml)', 'price': 7500.0, 'category': 'Unisex Fragrances'},
-          {'id': '11', 'name': 'Smoky Wood & Bergamot (50ml)', 'price': 5200.0, 'category': 'Unisex Fragrances'},
-          {'id': '12', 'name': 'Pure White Musk Attar (12ml)', 'price': 2200.0, 'category': 'Attars & Oils'},
-          {'id': '13', 'name': 'Royal Dehn Al Oud (6ml)', 'price': 3800.0, 'category': 'Attars & Oils'},
-          {'id': '14', 'name': 'Golden Amber Attar (12ml)', 'price': 2500.0, 'category': 'Attars & Oils'},
-          {'id': '15', 'name': 'Citrus Sparkle Mist (250ml)', 'price': 2800.0, 'category': 'Body Mists & Sprays'},
-          {'id': '16', 'name': 'Lavender Dream Mist (250ml)', 'price': 2800.0, 'category': 'Body Mists & Sprays'},
-        ];
+        const defaultItems = kDefaultMenuItems;
         for (final d in defaultItems) {
           final m = MenuItem.fromJson(d);
           menuMap[m.id] = m;

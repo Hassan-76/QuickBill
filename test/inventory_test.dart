@@ -21,9 +21,9 @@ void main() {
       final normalItem = InventoryItem(
         id: 'inv-1',
         menuItemId: 'm-1',
-        itemName: 'Royal Oud (100ml)',
-        category: "Men's Perfumes",
-        price: 6500.0,
+        itemName: 'Zinger Burger',
+        category: 'Burgers',
+        price: 650.0,
         currentStock: 15,
         lowStockThreshold: 5,
         trackStock: true,
@@ -34,9 +34,9 @@ void main() {
       final lowItem = InventoryItem(
         id: 'inv-2',
         menuItemId: 'm-2',
-        itemName: 'Velvet Rose (100ml)',
-        category: "Women's Perfumes",
-        price: 5500.0,
+        itemName: 'Mint Margarita',
+        category: 'Drinks',
+        price: 350.0,
         currentStock: 4,
         lowStockThreshold: 5,
         trackStock: true,
@@ -203,11 +203,11 @@ void main() {
 
       final cartItems = [
         CartItem(
-          menuItem: MenuItem(id: trackedId, name: 'Tracked Perfume', price: 1000, category: 'General'),
+          menuItem: MenuItem(id: trackedId, name: 'Tracked Item', price: 1000, category: 'General'),
           quantity: 3,
         ),
         CartItem(
-          menuItem: MenuItem(id: untrackedId, name: 'Untracked Perfume', price: 1000, category: 'General'),
+          menuItem: MenuItem(id: untrackedId, name: 'Untracked Item', price: 1000, category: 'General'),
           quantity: 5,
         ),
       ];
@@ -254,7 +254,7 @@ void main() {
 
       final cartItems = [
         CartItem(
-          menuItem: MenuItem(id: clampedItemId, name: 'Clamped Perfume', price: 1000, category: 'General'),
+          menuItem: MenuItem(id: clampedItemId, name: 'Clamped Item', price: 1000, category: 'General'),
           quantity: 5, // Attempting to deduct 5 when stock is 2
         ),
       ];
@@ -275,7 +275,7 @@ void main() {
   group('CartProvider Stock Validation Tests', () {
     test('addItem rejects untracked and out-of-stock items, and respects max stock', () {
       final cart = CartProvider();
-      final item = MenuItem(id: 'item-1', name: 'Perfume A', price: 1500, category: "Men's");
+      final item = MenuItem(id: 'item-1', name: 'Item A', price: 1500, category: 'Burgers');
 
       // 1. Untracked item cannot be added
       final addedUntracked = cart.addItem(item, isTracked: false, maxAvailableStock: 10);
@@ -306,7 +306,7 @@ void main() {
 
     test('incrementItem rejects untracked items and respects max stock', () {
       final cart = CartProvider();
-      final item = MenuItem(id: 'item-2', name: 'Perfume B', price: 2000, category: "Women's");
+      final item = MenuItem(id: 'item-2', name: 'Item B', price: 2000, category: 'Drinks');
 
       cart.addItem(item, isTracked: true, maxAvailableStock: 3);
       expect(cart.items.first.quantity, 1);

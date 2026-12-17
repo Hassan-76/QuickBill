@@ -18,8 +18,8 @@ void main() {
     await Future.delayed(const Duration(milliseconds: 100));
 
     expect(provider.items.isNotEmpty, isTrue);
-    expect(provider.categories.contains("Men's Perfumes"), isTrue);
-    expect(provider.categories.contains("Women's Perfumes"), isTrue);
+    expect(provider.categories.contains('Burgers'), isTrue);
+    expect(provider.categories.contains('Drinks'), isTrue);
   });
 
   test('MenuProvider can add a new product and category', () async {
@@ -51,14 +51,14 @@ void main() {
     final firstItem = provider.items.first;
     final updated = await provider.updateItem(
       id: firstItem.id,
-      name: 'Updated Royal Oud',
-      price: 6999.00,
-      category: "Men's Perfumes",
+      name: 'Updated Zinger Burger',
+      price: 699.00,
+      category: 'Burgers',
     );
 
     expect(updated, isTrue);
-    expect(provider.items.first.name, 'Updated Royal Oud');
-    expect(provider.items.first.price, 6999.00);
+    expect(provider.items.first.name, 'Updated Zinger Burger');
+    expect(provider.items.first.price, 699.00);
   });
 
   test('MenuProvider can remove a product', () async {
@@ -78,13 +78,13 @@ void main() {
     final provider = MenuProvider();
     await Future.delayed(const Duration(milliseconds: 100));
 
-    expect(provider.categories.contains("Men's Perfumes"), isTrue);
-    final menCount = provider.itemsByCategory("Men's Perfumes").length;
-    expect(menCount > 0, isTrue);
+    expect(provider.categories.contains('Burgers'), isTrue);
+    final burgerCount = provider.itemsByCategory('Burgers').length;
+    expect(burgerCount > 0, isTrue);
 
-    await provider.deleteCategory("Men's Perfumes");
-    expect(provider.categories.contains("Men's Perfumes"), isFalse);
-    expect(provider.itemsByCategory("Men's Perfumes"), isEmpty);
+    await provider.deleteCategory('Burgers');
+    expect(provider.categories.contains('Burgers'), isFalse);
+    expect(provider.itemsByCategory('Burgers'), isEmpty);
   });
 
   test('MenuProvider can reset to defaults', () async {
