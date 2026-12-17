@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Ask your restaurant'), findsOneWidget);
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Aaj kitni sale hui?'));
+      await tester.tap(find.text('How much did we sell today?'));
       await tester.pump();
       for (var i = 0; i < 50 && find.textContaining('koi order').evaluate().isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -83,7 +83,7 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    expect(find.text('Aaj kitni sale hui?'), findsOneWidget);
+    expect(find.text('How much did we sell today?'), findsOneWidget);
     expect(find.text('Aaj abhi tak koi order nahi hua.'), findsOneWidget);
     expect(find.text('Checked: sales summary'), findsOneWidget);
   });

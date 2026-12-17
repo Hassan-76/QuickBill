@@ -66,12 +66,12 @@ class _AskScreenState extends State<AskScreen> {
   }
 
   static const examples = [
-    'Aaj kitni sale hui?',
+    'How much did we sell today?',
     'Top 5 items this week',
     'Which hours are busiest?',
     "What's running low in the kitchen?",
     'Compare this week with last week',
-    'Kaunsi deal sab se zyada bikti hai?',
+    'Which deal sells the most?',
   ];
 
   /// Debug builds only: a licence given at build time
