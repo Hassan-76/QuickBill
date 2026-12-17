@@ -5,7 +5,7 @@ import '../providers/cart_provider.dart';
 import '../widgets/order_panel.dart';
 import 'menu_screen.dart';
 import 'bill_screen.dart';
-import 'inventory_screen.dart';
+import 'kitchen_screen.dart';
 import 'history_screen.dart';
 import 'manage_menu_screen.dart';
 import 'cart_screen.dart';
@@ -31,7 +31,7 @@ class _AppShellState extends State<AppShell> {
     NavigationDestination(icon: Icon(Icons.restaurant_menu), label: 'Menu'),
     NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Checkout'),
     NavigationDestination(
-        icon: Icon(Icons.inventory_2_outlined), label: 'Inventory'),
+        icon: Icon(Icons.soup_kitchen_outlined), label: 'Kitchen'),
     NavigationDestination(icon: Icon(Icons.history), label: 'History'),
     NavigationDestination(icon: Icon(Icons.tune), label: 'Manage'),
   ];
@@ -69,7 +69,7 @@ class _AppShellState extends State<AppShell> {
       case 1:
         return BillScreen(restaurantName: widget.restaurantName);
       case 2:
-        return const InventoryScreen();
+        return const KitchenScreen();
       case 3:
         return HistoryScreen(restaurantName: widget.restaurantName);
       case 4:
@@ -147,8 +147,8 @@ class _AppShellState extends State<AppShell> {
                     icon: Icon(Icons.point_of_sale),
                     label: Text('Checkout')),
                 NavigationRailDestination(
-                    icon: Icon(Icons.inventory_2_outlined),
-                    label: Text('Inventory')),
+                    icon: Icon(Icons.soup_kitchen_outlined),
+                    label: Text('Kitchen')),
                 NavigationRailDestination(
                     icon: Icon(Icons.history), label: Text('History')),
                 NavigationRailDestination(
@@ -265,7 +265,7 @@ class _AppShellState extends State<AppShell> {
       case 1:
         return 'Checkout';
       case 2:
-        return 'Inventory';
+        return 'Kitchen';
       case 3:
         return 'Order History';
       case 4:

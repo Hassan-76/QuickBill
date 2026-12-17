@@ -221,11 +221,11 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                             controller: initialStockController,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                              labelText: 'Initial Stock (Optional)',
-                              hintText: '0',
+                              labelText: 'Count as units (Optional)',
+                              hintText: 'e.g. 24 cans',
                               prefixIcon: Icon(Icons.inventory_2_outlined),
                               helperText:
-                                  'Can be sold once it has stock (restock later from Inventory)',
+                                  'For ready-made items. Cooked dishes: add a recipe in Kitchen',
                             ),
                             validator: (val) {
                               final v = val?.trim() ?? '';
@@ -295,6 +295,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
           price: price,
           category: finalCat,
           initialStock: initialStock,
+          trackStock: initialStock > 0,
         );
         if (mounted) {
           context.read<InventoryProvider>().loadInventory();
@@ -302,8 +303,8 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(initialStock > 0
-                  ? '$name added to menu!'
-                  : '$name added — out of stock until you restock it.'),
+                  ? '$name added with $initialStock in stock.'
+                  : '$name added. Add its recipe in Kitchen > Recipes & Costs.'),
               behavior: SnackBarBehavior.floating,
             ),
           );
