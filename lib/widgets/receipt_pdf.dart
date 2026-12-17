@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -54,6 +56,32 @@ String generateReceiptQrData(Receipt receipt, String currencySymbol, {String res
   return buffer.toString();
 }
 
+/// Largest QR payload we encode, in UTF-8 bytes. A QR code holds at most
+/// about 2,900 bytes, and a dense one is hard to scan off thermal paper.
+const int kMaxReceiptQrBytes = 900;
+
+/// The text to put in the receipt's QR code: the full receipt when it fits,
+/// otherwise a short summary (receipt number, date, total) so a long order
+/// can't make the QR code, and with it printing, fail.
+String receiptQrPayload(Receipt receipt, String currencySymbol,
+    {String restaurantName = 'QUICKBILL RESTAURANT'}) {
+  final full = generateReceiptQrData(receipt, currencySymbol,
+      restaurantName: restaurantName);
+  if (utf8.encode(full).length <= kMaxReceiptQrBytes) return full;
+  final cleanName = restaurantName
+      .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
+      .trim();
+  final name = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT';
+  final short = StringBuffer()
+    ..writeln(name.length > 60 ? name.substring(0, 60) : name)
+    ..writeln('Receipt #: ${receipt.id}')
+    ..writeln('Date: ${DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime)}')
+    ..writeln('Items: ${receipt.items.fold<int>(0, (s, i) => s + i.quantity)}')
+    ..writeln(
+        'GRAND TOTAL: $currencySymbol${receipt.grandTotal.toStringAsFixed(2)}');
+  return short.toString();
+}
+
 /// Builds a thermal-receipt-sized PDF for the given receipt.
 ///
 /// [paperWidthMm] should be 80 (standard) or 58 (narrow).
@@ -65,7 +93,7 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
       .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
       .trim();
   final displayTitle = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT';
-  final qrData = generateReceiptQrData(receipt, currencySymbol, restaurantName: displayTitle);
+  final qrData = receiptQrPayload(receipt, currencySymbol, restaurantName: displayTitle);
 
   // Thermal paper dimensions
   final double paperWidthPt = paperWidthMm * PdfPageFormat.mm;

@@ -115,13 +115,9 @@ class InventoryProvider with ChangeNotifier {
     String note = '',
   }) async {
     if (addQuantity <= 0) return;
-    final item = getItemByMenuItemId(menuItemId);
-    final currentStock = item?.currentStock ?? 0;
-    final newStock = currentStock + addQuantity;
-
-    await DatabaseHelper.instance.updateStock(
+    await DatabaseHelper.instance.addStock(
       menuItemId,
-      newStock,
+      addQuantity,
       'restock',
       note.isEmpty ? 'Restocked +$addQuantity units' : note,
     );

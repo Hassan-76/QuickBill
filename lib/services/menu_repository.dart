@@ -150,9 +150,20 @@ class MenuRepository {
         await txn.delete('recipe_items', where: 'menu_item_id = ?', whereArgs: [id]);
         await txn.delete('deal_items', where: 'deal_id = ?', whereArgs: [id]);
       }
-      // Re-activate starter ingredients if they were removed.
-      await txn.update('ingredients', {'is_active': 1},
-          where: "id LIKE 'ing-%' AND id IN (${kStarterIngredients.map((e) => "'${e.$1}'").join(',')})");
+      // Re-activate starter ingredients if they were removed, under their
+      // original name (removing one and adding a namesake renames it to
+      // "X (removed ing-…)"). If the owner has since added their own active
+      // ingredient with that name, keep theirs and leave the starter hidden.
+      for (final s in kStarterIngredients) {
+        final clash = await txn.query('ingredients',
+            columns: ['id'],
+            where: 'name = ? COLLATE NOCASE AND is_active = 1 AND id != ?',
+            whereArgs: [s.$2, s.$1],
+            limit: 1);
+        if (clash.isNotEmpty) continue;
+        await txn.update('ingredients', {'name': s.$2, 'is_active': 1},
+            where: 'id = ?', whereArgs: [s.$1]);
+      }
       await seedStarterKitchen(txn, now);
     });
   }

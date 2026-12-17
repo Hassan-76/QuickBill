@@ -22,7 +22,22 @@ class DatabaseHelper {
   static const int schemaVersion = 8;
 
   /// Opens the database once. Concurrent first callers share one open.
-  Future<Database> get database => _database ??= _initDB('quickbill.db');
+  /// A failed open (for example the file was locked) is forgotten, so the
+  /// next call tries again instead of failing until the app restarts.
+  Future<Database> get database => _database ??= _initDB('quickbill.db')
+      .catchError((Object e, StackTrace st) {
+        _database = null;
+        return Future<Database>.error(e, st);
+      });
+
+  /// Tests only: closes the database but keeps the file, so the next access
+  /// reopens it (and runs any upgrade).
+  @visibleForTesting
+  Future<void> closeForTesting() async {
+    final open = _database;
+    _database = null;
+    if (open != null) await (await open).close();
+  }
 
   /// Tests only: closes and deletes the database so the next access starts
   /// from an empty file.
@@ -466,50 +481,74 @@ class DatabaseHelper {
     return results.map((m) => Map<String, dynamic>.from(m)).toList();
   }
 
-  /// Updates stock level and creates an audit transaction log.
+  /// Sets stock to an absolute level and logs it, in one transaction.
   Future<void> updateStock(
     String menuItemId,
     int newStock,
     String type,
     String note,
-  ) async {
+  ) =>
+      _changeStock(menuItemId, type, note, newStock: newStock);
+
+  /// Adds [delta] (negative to remove) to the stock as it is in the database
+  /// at that moment, so a sale saved since the screen last loaded is kept.
+  Future<void> addStock(
+    String menuItemId,
+    int delta,
+    String type,
+    String note,
+  ) =>
+      _changeStock(menuItemId, type, note, delta: delta);
+
+  Future<void> _changeStock(
+    String menuItemId,
+    String type,
+    String note, {
+    int? newStock,
+    int? delta,
+  }) async {
+    assert((newStock == null) != (delta == null));
     final db = await instance.database;
-    var inv = await getInventory(menuItemId);
-    if (inv == null) {
+    if (await getInventory(menuItemId) == null) {
       await initInventoryForItem(menuItemId);
-      inv = await getInventory(menuItemId);
     }
-    if (inv == null) return;
+    await db.transaction((txn) async {
+      final rows = await txn.query('inventory',
+          where: 'menuItemId = ?', whereArgs: [menuItemId], limit: 1);
+      if (rows.isEmpty) return;
+      final inv = rows.first;
 
-    final invId = inv['id'] as String;
-    final previousStock = (inv['currentStock'] as num?)?.toInt() ?? 0;
-    final quantityDelta = newStock - previousStock;
-    final nowIso = DateTime.now().toIso8601String();
+      final invId = inv['id'] as String;
+      final previousStock = (inv['currentStock'] as num?)?.toInt() ?? 0;
+      final target = newStock ?? previousStock + delta!;
+      final quantityDelta = target - previousStock;
+      final nowIso = DateTime.now().toIso8601String();
 
-    final Map<String, dynamic> updateValues = {
-      'currentStock': newStock,
-    };
-    if (type == 'restock') {
-      updateValues['lastRestockedAt'] = nowIso;
-    }
+      final Map<String, dynamic> updateValues = {
+        'currentStock': target,
+      };
+      if (type == 'restock') {
+        updateValues['lastRestockedAt'] = nowIso;
+      }
 
-    await db.update(
-      'inventory',
-      updateValues,
-      where: 'menuItemId = ?',
-      whereArgs: [menuItemId],
-    );
+      await txn.update(
+        'inventory',
+        updateValues,
+        where: 'menuItemId = ?',
+        whereArgs: [menuItemId],
+      );
 
-    await db.insert('stock_transactions', {
-      'id': const Uuid().v4(),
-      'inventoryId': invId,
-      'menuItemId': menuItemId,
-      'type': type,
-      'quantity': quantityDelta,
-      'previousStock': previousStock,
-      'newStock': newStock,
-      'note': note,
-      'createdAt': nowIso,
+      await txn.insert('stock_transactions', {
+        'id': const Uuid().v4(),
+        'inventoryId': invId,
+        'menuItemId': menuItemId,
+        'type': type,
+        'quantity': quantityDelta,
+        'previousStock': previousStock,
+        'newStock': target,
+        'note': note,
+        'createdAt': nowIso,
+      });
     });
   }
 

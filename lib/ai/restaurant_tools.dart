@@ -116,6 +116,12 @@ class RestaurantTools {
       SELECT COALESCE(SUM(oi.quantity), 0) AS items_sold,
              COALESCE(SUM(oi.line_total), 0) AS item_sales,
              COALESCE(SUM(CASE WHEN oi.unit_cost IS NOT NULL THEN oi.line_total END), 0) AS costed_sales,
+             -- Each order's discount is shared across its lines in proportion
+             -- to their value, so profit is after discounts like revenue.
+             COALESCE(SUM(CASE WHEN oi.unit_cost IS NOT NULL THEN oi.line_total *
+                   (1 - MIN(1, MAX(0, CASE WHEN o.subtotal > 0
+                                          THEN o.discountAmount / o.subtotal
+                                          ELSE 0 END))) END), 0) AS costed_net_sales,
              COALESCE(SUM(oi.unit_cost * oi.quantity), 0) AS item_cost
       FROM order_items oi JOIN orders o ON o.id = oi.order_id
       WHERE o.dateTime >= ? AND o.dateTime < ?
@@ -124,6 +130,7 @@ class RestaurantTools {
     final revenue = _num(o['revenue']);
     final itemSales = _num(i['item_sales']);
     final costedSales = _num(i['costed_sales']);
+    final costedNetSales = _num(i['costed_net_sales']);
     final itemCost = _num(i['item_cost']);
     return {
       'period': r.label,
@@ -135,13 +142,16 @@ class RestaurantTools {
       'service_charge_collected': _money(_num(o['service'])),
       'items_sold': _int(i['items_sold']),
       'item_sales_before_discounts': _money(itemSales),
-      'gross_profit_on_costed_items': costedSales == 0 ? null : _money(costedSales - itemCost),
-      'gross_margin_pct_on_costed_items':
-          costedSales == 0 ? null : _pct((costedSales - itemCost) / costedSales),
+      'gross_profit_on_costed_items':
+          costedNetSales <= 0 ? null : _money(costedNetSales - itemCost),
+      'gross_margin_pct_on_costed_items': costedNetSales <= 0
+          ? null
+          : _pct((costedNetSales - itemCost) / costedNetSales),
       'share_of_item_sales_with_known_cost_pct':
           itemSales == 0 ? null : _pct(costedSales / itemSales),
       'note': 'Revenue is what customers paid (after discounts, with tax and service). '
-          'Gross profit covers only items whose cost was known at the time of sale.',
+          'Gross profit is after discounts (each order\'s discount is shared across its items) '
+          'and covers only items whose cost was known at the time of sale.',
     };
   }
 
@@ -523,7 +533,14 @@ class RestaurantTools {
     final db = await _db;
     final menu = {for (final m in (await db.query('menu_items')).map(MenuItem.fromRow)) m.id: m};
     final deals = await KitchenRepository.allDeals();
-    final activeDeals = deals.entries.where((e) => menu[e.key] != null);
+    // Only deals still on the menu count; a removed deal shouldn't hide a
+    // good pairing.
+    final activeIds = {
+      for (final r in await db.query('menu_items',
+          columns: ['id'], where: 'is_active = 1'))
+        r['id'] as String,
+    };
+    final activeDeals = deals.entries.where((e) => activeIds.contains(e.key));
     bool inADeal(String a, String b) => activeDeals.any((e) {
           final ids = e.value.map((c) => c.menuItemId).toSet();
           return ids.contains(a) && ids.contains(b);
@@ -836,8 +853,13 @@ class RestaurantTools {
     return v.trim();
   }
 
-  static String _norm(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  /// Lowercases and keeps letters and digits of any script, so a search in
+  /// Urdu script works as well as one in Roman Urdu or English.
+  static String _norm(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} ]', unicode: true), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 
   static int _editDistance(String a, String b) {
     var prev = List<int>.generate(b.length + 1, (i) => i);

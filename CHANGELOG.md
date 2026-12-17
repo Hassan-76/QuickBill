@@ -4,6 +4,26 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Reliability and polish (December 2026)
+
+- Checkout: a bill is saved together with its stock changes or not at all; the cart is kept and the cashier is told if it wasn't saved. The receipt always opens once a bill is saved.
+- Receipts: long receipts get a compact QR code (receipt number, date, item count, total), and printing problems are shown on screen.
+- AI suggestions: an approval applies in full or changes nothing.
+- Ask tab: long conversations start fresh automatically, and "today" rolls over at midnight.
+- History search always shows the results of the latest search.
+- Stock: waste and restocking are recorded in a transaction against the current stock.
+- Closing report: gross profit is after discounts, with each order's discount shared across its items.
+- The checkout stock warning includes the contents of deals.
+- Address autofill applies to delivery orders.
+- Admin PIN: salted PBKDF2 hashing (older PINs upgrade on first use) and an escalating lockout, up to one hour.
+- Menu: category chips fit every window from 900 px wide, shortening long names; the search box adapts to small windows.
+- The top-bar clock updates on the minute.
+- AI tools: deal checks use active deals only, and menu search supports Urdu script.
+- Database: opening is retried automatically, the v7 upgrade copies each order's lines all-or-nothing, and Reset to Defaults restores starter ingredients cleanly.
+- Urdu report: wider Arabic-script detection for left-to-right marks.
+- Server: no SDK retries, so every request stays within Vercel's 60 s limit.
+- Tests: `resilience_test.dart` (20 tests) and a v7 to v8 upgrade test.
+
 ### UI polish
 
 - Order type selector: "Takeaway" fits on one line in the order panel.
