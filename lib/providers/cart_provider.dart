@@ -51,38 +51,27 @@ class CartProvider with ChangeNotifier {
       (subtotal + taxAmount + serviceChargeAmount - _discountAmount)
           .clamp(0, double.infinity);
 
-  bool addItem(MenuItem menuItem, {int? maxAvailableStock, bool isTracked = true}) {
-    if (!isTracked) return false;
-    if (maxAvailableStock != null && maxAvailableStock <= 0) return false;
-
+  /// Adds one of [menuItem]. Stock never blocks a sale (ADR-002); callers
+  /// warn about low stock with `stockShortfalls` instead.
+  void addItem(MenuItem menuItem) {
     final existingIndex =
         _items.indexWhere((item) => item.menuItem.id == menuItem.id);
     if (existingIndex >= 0) {
-      if (maxAvailableStock != null &&
-          _items[existingIndex].quantity >= maxAvailableStock) {
-        return false;
-      }
       _items[existingIndex].quantity += 1;
     } else {
       _items.add(CartItem(menuItem: menuItem));
     }
     notifyListeners();
-    return true;
   }
 
-  bool incrementItem(String id, {int? maxAvailableStock, bool isTracked = true}) {
-    if (!isTracked) return false;
+  /// Adds one more of the cart line [id]. Returns false if it isn't in the
+  /// cart.
+  bool incrementItem(String id) {
     final index = _items.indexWhere((item) => item.menuItem.id == id);
-    if (index >= 0) {
-      if (maxAvailableStock != null &&
-          _items[index].quantity >= maxAvailableStock) {
-        return false;
-      }
-      _items[index].quantity += 1;
-      notifyListeners();
-      return true;
-    }
-    return false;
+    if (index < 0) return false;
+    _items[index].quantity += 1;
+    notifyListeners();
+    return true;
   }
 
   void decrementItem(String id) {

@@ -9,6 +9,7 @@ import '../providers/inventory_provider.dart';
 import '../providers/receipt_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/database_helper.dart';
+import '../services/stock_policy.dart';
 import '../license_service.dart';
 import '../utils/restaurant_theme.dart';
 import '../widgets/order_type_selector.dart';
@@ -440,65 +441,20 @@ class _BillScreenState extends State<BillScreen> {
                                 return;
                               }
 
-                              // Validate inventory before placing order
-                              for (final item in cart.items) {
-                                final inv = inventoryProvider
-                                    .getItemByMenuItemId(item.menuItem.id);
-                                final isTracked = inv != null && inv.trackStock;
-                                if (!isTracked) {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).clearSnackBars();
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                              // Stock never blocks a sale (ADR-002). Warn, then carry on.
+                              final stockWarning = stockWarningText(stockShortfalls(
+                                  cart.items, inventoryProvider.getItemByMenuItemId));
+                              if (stockWarning != null) {
+                                ScaffoldMessenger.of(context)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
                                     SnackBar(
-                                      content: Text(
-                                        'Cannot place order: "${item.menuItem.name}" is untracked in inventory.',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      backgroundColor: Colors.red.shade800,
+                                      content: Text(stockWarning),
+                                      backgroundColor: Colors.amber.shade900,
                                       behavior: SnackBarBehavior.floating,
+                                      duration: const Duration(seconds: 4),
                                     ),
                                   );
-                                  return;
-                                }
-                                if (inv.currentStock <= 0) {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).clearSnackBars();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Cannot place order: "${item.menuItem.name}" is out of stock.',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      backgroundColor: Colors.red.shade800,
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                  return;
-                                }
-                                if (item.quantity > inv.currentStock) {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).clearSnackBars();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Cannot place order: "${item.menuItem.name}" quantity (${item.quantity}) exceeds available stock (${inv.currentStock}).',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      backgroundColor: Colors.red.shade800,
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                  return;
-                                }
                               }
 
                               setState(() => _isPlacingOrder = true);

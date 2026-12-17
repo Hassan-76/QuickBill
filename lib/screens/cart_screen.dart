@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/cart_provider.dart';
-import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
 import '../widgets/order_type_selector.dart';
@@ -84,58 +83,8 @@ class _CartScreenState extends State<CartScreen> {
                         width: double.infinity,
                         child: FilledButton.icon(
                           onPressed: () {
-                            final invProvider =
-                                context.read<InventoryProvider>();
-                            for (final item in cart.items) {
-                              final inv = invProvider
-                                  .getItemByMenuItemId(item.menuItem.id);
-                              final isTracked = inv != null && inv.trackStock;
-                              if (!isTracked) {
-                                ScaffoldMessenger.of(context).clearSnackBars();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Cannot proceed: "${item.menuItem.name}" is untracked in inventory.',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w600),
-                                    ),
-                                    backgroundColor: Colors.red.shade800,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                return;
-                              }
-                              if (inv.currentStock <= 0) {
-                                ScaffoldMessenger.of(context).clearSnackBars();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Cannot proceed: "${item.menuItem.name}" is out of stock.',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w600),
-                                    ),
-                                    backgroundColor: Colors.red.shade800,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                return;
-                              }
-                              if (item.quantity > inv.currentStock) {
-                                ScaffoldMessenger.of(context).clearSnackBars();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Cannot proceed: "${item.menuItem.name}" quantity (${item.quantity}) exceeds available stock (${inv.currentStock}).',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w600),
-                                    ),
-                                    backgroundColor: Colors.red.shade800,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                return;
-                              }
-                            }
+                            // Stock never blocks a sale (ADR-002). The bill screen shows any
+                            // low-stock warning when the order is placed.
                             Navigator.push(
                                 context,
                                 MaterialPageRoute(

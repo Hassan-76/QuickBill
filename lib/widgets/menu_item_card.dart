@@ -49,59 +49,12 @@ class _MenuItemCardState extends State<MenuItemCard>
     _controller.forward().then((_) => _controller.reverse());
     ScaffoldMessenger.of(context).clearSnackBars();
 
-    if (!isTracked) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${widget.item.name} is untracked in inventory and cannot be added',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.orange.shade800,
-        ),
-      );
-      return;
-    }
-
-    if (isOutOfStock) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.block, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${widget.item.name} is out of stock',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.red.shade800,
-        ),
-      );
-      return;
-    }
-
-    final added = context.read<CartProvider>().addItem(
-          widget.item,
-          maxAvailableStock: currentStock,
-          isTracked: isTracked,
-        );
-
-    if (!added) {
+    // Stock never blocks a sale (ADR-002): add, then warn if the count is short.
+    final cart = context.read<CartProvider>()..addItem(widget.item);
+    final inCart = cart.items
+        .firstWhere((i) => i.menuItem.id == widget.item.id)
+        .quantity;
+    if (isTracked && inCart > currentStock) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
@@ -111,7 +64,7 @@ class _MenuItemCardState extends State<MenuItemCard>
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Maximum available stock ($currentStock) already in cart',
+                  '${widget.item.name} added — stock count shows $currentStock',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -209,44 +162,13 @@ class _MenuItemCardState extends State<MenuItemCard>
     final isLowStock = isTracked && inv.isLowStock && !isOutOfStock;
     final currentStock = inv?.currentStock ?? 0;
 
-    final cart = context.watch<CartProvider>();
-    final cartIndex =
-        cart.items.indexWhere((it) => it.menuItem.id == widget.item.id);
-    final inCartQty = cartIndex >= 0 ? cart.items[cartIndex].quantity : 0;
-    final isMaxInCart = isTracked && !isOutOfStock && inCartQty >= currentStock;
-    final isAddDisabled = !isTracked || isOutOfStock || isMaxInCart;
-
-    String buttonText;
-    IconData buttonIcon;
-    Color buttonBg;
-    Color buttonFg;
-    Gradient? buttonGradient;
-
-    if (!isTracked) {
-      buttonText = 'Untracked';
-      buttonIcon = Icons.not_interested;
-      buttonBg = Colors.grey.withValues(alpha: 0.15);
-      buttonFg = Colors.grey.shade400;
-      buttonGradient = null;
-    } else if (isOutOfStock) {
-      buttonText = 'Out of Stock';
-      buttonIcon = Icons.block;
-      buttonBg = Colors.red.withValues(alpha: 0.18);
-      buttonFg = const Color(0xFFFFA4A9);
-      buttonGradient = null;
-    } else if (isMaxInCart) {
-      buttonText = 'Max in Cart ($currentStock)';
-      buttonIcon = Icons.check_circle_outline;
-      buttonBg = Colors.amber.withValues(alpha: 0.18);
-      buttonFg = const Color(0xFFFFCC80);
-      buttonGradient = null;
-    } else {
-      buttonText = 'Add to Order';
-      buttonIcon = Icons.add;
-      buttonBg = Colors.transparent;
-      buttonFg = Colors.white;
-      buttonGradient = RestaurantTheme.buttonGradient;
-    }
+    // Stock never blocks a sale (ADR-002). The badge shows low or out of
+    // stock; the button stays enabled.
+    const buttonText = 'Add to Order';
+    const buttonIcon = Icons.add;
+    const Color buttonBg = Colors.transparent;
+    const Color buttonFg = Colors.white;
+    const Gradient buttonGradient = RestaurantTheme.buttonGradient;
 
     if (widget.gridMode) {
       return ScaleTransition(
@@ -330,7 +252,7 @@ class _MenuItemCardState extends State<MenuItemCard>
                             color: cs.primary,
                           ),
                         ),
-                        if (!isTracked || isOutOfStock || isLowStock) ...[
+                        if (isOutOfStock || isLowStock) ...[
                           const SizedBox(width: 6),
                           _buildStockBadge(
                               isTracked, isOutOfStock, isLowStock, currentStock),
@@ -340,19 +262,17 @@ class _MenuItemCardState extends State<MenuItemCard>
                     const Spacer(),
                     Container(
                       width: double.infinity,
-                      decoration: buttonGradient != null
-                          ? BoxDecoration(
-                              gradient: buttonGradient,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: cs.primary.withValues(alpha: 0.25),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            )
-                          : null,
+                      decoration: BoxDecoration(
+                        gradient: buttonGradient,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: cs.primary.withValues(alpha: 0.25),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
                       child: ElevatedButton.icon(
                         onPressed: () => _handleAdd(
                           isTracked: isTracked,
@@ -372,11 +292,6 @@ class _MenuItemCardState extends State<MenuItemCard>
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            side: isAddDisabled
-                                ? BorderSide(
-                                    color: buttonFg.withValues(alpha: 0.35),
-                                    width: 0.8)
-                                : BorderSide.none,
                           ),
                         ),
                       ),
@@ -460,7 +375,7 @@ class _MenuItemCardState extends State<MenuItemCard>
                                 fontWeight: FontWeight.w700,
                                 color: cs.primary),
                           ),
-                          if (!isTracked || isOutOfStock || isLowStock) ...[
+                          if (isOutOfStock || isLowStock) ...[
                             const SizedBox(width: 8),
                             _buildStockBadge(
                                 isTracked, isOutOfStock, isLowStock, currentStock),
@@ -471,26 +386,17 @@ class _MenuItemCardState extends State<MenuItemCard>
                   ),
                 ),
                 Container(
-                  decoration: buttonGradient != null
-                      ? BoxDecoration(
-                          gradient: buttonGradient,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: cs.primary.withValues(alpha: 0.25),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        )
-                      : BoxDecoration(
-                          color: buttonBg,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: buttonFg.withValues(alpha: 0.35),
-                            width: 0.8,
-                          ),
-                        ),
+                  decoration: BoxDecoration(
+                    gradient: buttonGradient,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: cs.primary.withValues(alpha: 0.25),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
                   child: IconButton(
                     onPressed: () => _handleAdd(
                       isTracked: isTracked,

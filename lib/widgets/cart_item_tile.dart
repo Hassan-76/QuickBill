@@ -14,30 +14,14 @@ class CartItemTile extends StatelessWidget {
 
   void _handleIncrement(
       BuildContext context, CartProvider cart, bool isTracked, int maxStock) {
-    if (!isTracked) {
+    // Stock never blocks a sale (ADR-002): add, then warn if the count is short.
+    cart.incrementItem(item.menuItem.id);
+    if (isTracked && item.quantity > maxStock) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${item.menuItem.name} is untracked in inventory'),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.orange.shade800,
-        ),
-      );
-      return;
-    }
-
-    final success = cart.incrementItem(
-      item.menuItem.id,
-      maxAvailableStock: maxStock,
-      isTracked: isTracked,
-    );
-
-    if (!success) {
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Cannot add more: only $maxStock in stock'),
+          content: Text(
+              '${item.menuItem.name}: ${item.quantity} in order, stock count shows $maxStock'),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.amber.shade900,
@@ -56,7 +40,8 @@ class CartItemTile extends StatelessWidget {
 
     final isTracked = inv != null && inv.trackStock;
     final maxStock = inv?.currentStock ?? 0;
-    final canIncrement = isTracked && item.quantity < maxStock;
+    // Amber "+" when the order already uses up the stock count (still allowed).
+    final atStockLimit = isTracked && item.quantity >= maxStock;
 
     if (compact) {
       return Padding(
@@ -97,9 +82,9 @@ class CartItemTile extends StatelessWidget {
             IconButton(
               icon: Icon(Icons.add,
                   size: 16,
-                  color: canIncrement
-                      ? null
-                      : cs.onSurfaceVariant.withValues(alpha: 0.4)),
+                  color: atStockLimit
+                      ? Colors.amber.shade800
+                      : null),
               onPressed: () =>
                   _handleIncrement(context, cart, isTracked, maxStock),
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -166,9 +151,7 @@ class CartItemTile extends StatelessWidget {
             ),
             IconButton(
               icon: Icon(Icons.add_circle_outline,
-                  color: canIncrement
-                      ? cs.primary
-                      : cs.onSurfaceVariant.withValues(alpha: 0.4)),
+                  color: atStockLimit ? Colors.amber.shade800 : cs.primary),
               onPressed: () =>
                   _handleIncrement(context, cart, isTracked, maxStock),
             ),

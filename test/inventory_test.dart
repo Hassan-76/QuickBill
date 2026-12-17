@@ -5,6 +5,7 @@ import 'package:quickbill/models/cart_item.dart';
 import 'package:quickbill/models/menu_item.dart';
 import 'package:quickbill/providers/cart_provider.dart';
 import 'package:quickbill/services/database_helper.dart';
+import 'package:quickbill/services/stock_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/test_db.dart';
 
@@ -272,63 +273,50 @@ void main() {
     });
   });
 
-  group('CartProvider Stock Validation Tests', () {
-    test('addItem rejects untracked and out-of-stock items, and respects max stock', () {
+  group('Restaurant selling rule (ADR-002): stock never blocks a sale', () {
+    InventoryItem inv(String menuItemId, int stock, {bool tracked = true}) =>
+        InventoryItem(
+          id: 'inv-$menuItemId',
+          menuItemId: menuItemId,
+          itemName: 'Item $menuItemId',
+          category: 'Burgers',
+          price: 100,
+          currentStock: stock,
+          trackStock: tracked,
+        );
+
+    test('items can be added and incremented whatever their stock', () {
       final cart = CartProvider();
       final item = MenuItem(id: 'item-1', name: 'Item A', price: 1500, category: 'Burgers');
-
-      // 1. Untracked item cannot be added
-      final addedUntracked = cart.addItem(item, isTracked: false, maxAvailableStock: 10);
-      expect(addedUntracked, isFalse);
-      expect(cart.items, isEmpty);
-
-      // 2. Out of stock item (maxAvailableStock: 0) cannot be added
-      final addedOutOfStock = cart.addItem(item, isTracked: true, maxAvailableStock: 0);
-      expect(addedOutOfStock, isFalse);
-      expect(cart.items, isEmpty);
-
-      // 3. In stock item can be added up to maxAvailableStock
-      final addedValid = cart.addItem(item, isTracked: true, maxAvailableStock: 2);
-      expect(addedValid, isTrue);
-      expect(cart.items.length, 1);
-      expect(cart.items.first.quantity, 1);
-
-      // Add 2nd
-      final addedSecond = cart.addItem(item, isTracked: true, maxAvailableStock: 2);
-      expect(addedSecond, isTrue);
-      expect(cart.items.first.quantity, 2);
-
-      // Add 3rd (exceeds available stock of 2) -> rejected
-      final addedThird = cart.addItem(item, isTracked: true, maxAvailableStock: 2);
-      expect(addedThird, isFalse);
-      expect(cart.items.first.quantity, 2);
+      cart.addItem(item);
+      cart.addItem(item);
+      expect(cart.incrementItem(item.id), isTrue);
+      expect(cart.items.single.quantity, 3);
     });
 
-    test('incrementItem rejects untracked items and respects max stock', () {
-      final cart = CartProvider();
-      final item = MenuItem(id: 'item-2', name: 'Item B', price: 2000, category: 'Drinks');
+    test('stockShortfalls warns only for tracked items the stock cannot cover', () {
+      final burger = MenuItem(id: 'b', name: 'Zinger Burger', price: 650, category: 'Burgers');
+      final fries = MenuItem(id: 'f', name: 'Fries', price: 250, category: 'Sides');
+      final chai = MenuItem(id: 'c', name: 'Chai', price: 120, category: 'Drinks');
+      final items = [
+        CartItem(menuItem: burger, quantity: 3), // tracked, 2 in stock -> warn
+        CartItem(menuItem: fries, quantity: 2), // tracked, 5 in stock -> fine
+        CartItem(menuItem: chai, quantity: 9), // untracked -> never warns
+      ];
+      final stock = {
+        'b': inv('b', 2),
+        'f': inv('f', 5),
+        'c': inv('c', 0, tracked: false),
+      };
+      final shortfalls = stockShortfalls(items, (id) => stock[id]);
+      expect(shortfalls, ['Zinger Burger (2 in stock)']);
+      expect(stockWarningText(shortfalls), contains('Order allowed'));
+      expect(stockWarningText([]), isNull);
+    });
 
-      cart.addItem(item, isTracked: true, maxAvailableStock: 3);
-      expect(cart.items.first.quantity, 1);
-
-      // Increment when tracked and within stock
-      final inc1 = cart.incrementItem(item.id, isTracked: true, maxAvailableStock: 3);
-      expect(inc1, isTrue);
-      expect(cart.items.first.quantity, 2);
-
-      final inc2 = cart.incrementItem(item.id, isTracked: true, maxAvailableStock: 3);
-      expect(inc2, isTrue);
-      expect(cart.items.first.quantity, 3);
-
-      // Increment beyond max stock -> rejected
-      final incExceed = cart.incrementItem(item.id, isTracked: true, maxAvailableStock: 3);
-      expect(incExceed, isFalse);
-      expect(cart.items.first.quantity, 3);
-
-      // Increment untracked item -> rejected
-      final incUntracked = cart.incrementItem(item.id, isTracked: false, maxAvailableStock: 10);
-      expect(incUntracked, isFalse);
-      expect(cart.items.first.quantity, 3);
+    test('an item with no inventory row never warns', () {
+      final m = MenuItem(id: 'x', name: 'New Dish', price: 300, category: 'Specials');
+      expect(stockShortfalls([CartItem(menuItem: m, quantity: 4)], (_) => null), isEmpty);
     });
   });
 }

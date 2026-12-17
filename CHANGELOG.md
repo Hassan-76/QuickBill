@@ -24,6 +24,9 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 - New payment method: **Online transfer** (JazzCash, Easypaisa, Raast, bank).
 - New orders default to cash takeaway.
 
+#### Selling rule ([ADR-002](docs/adr/002-stock-never-blocks-a-sale.md))
+- **Stock never blocks a sale.** Items can always be added and billed, including untracked items and items showing 0. When an order needs more than the stock count, the cashier sees an amber warning instead of a refusal. The four duplicated blocking checks are replaced by one shared rule (`lib/services/stock_policy.dart`).
+
 #### Docs
 - README rewritten for the restaurant edition. CLAUDE.md updated.
 

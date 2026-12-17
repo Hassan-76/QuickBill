@@ -110,13 +110,13 @@ void main() {
       expect(cart.items.single.quantity, 1);
     });
 
-    test('maxAvailableStock caps repeated adds of the same item', () {
+    test('repeated adds of the same item increase its quantity', () {
       final cart = CartProvider();
       final m = _item('a', 10);
-      expect(cart.addItem(m, maxAvailableStock: 2), isTrue);
-      expect(cart.addItem(m, maxAvailableStock: 2), isTrue);
-      expect(cart.addItem(m, maxAvailableStock: 2), isFalse);
-      expect(cart.items.single.quantity, 2);
+      cart.addItem(m);
+      cart.addItem(m);
+      cart.addItem(m);
+      expect(cart.items.single.quantity, 3);
     });
 
     test('switching away from Delivery clears the address', () {
