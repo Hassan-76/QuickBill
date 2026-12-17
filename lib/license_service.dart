@@ -16,7 +16,10 @@ const kPublicKeyBase64 = 'kQVCW8PAhMQ7cPmpjd1opeYIiYWc0kfZ7418iY8jyNk=';
 // App salt — change this string to your own random value before releasing.
 // It need not be secret; it just namespaces your machine codes.
 // ---------------------------------------------------------------------------
-const _kAppSalt = 'QUICKBILL-ORIGINAL-2026-X9K2P4L7R1M8B3W6Q5Z0';
+// The restaurant edition has its own salt, so a PC shows a different machine
+// code here than in the original QuickBill (perfume edition). A licence issued
+// for one product therefore never unlocks the other. See docs/07-runbook.md.
+const _kAppSalt = 'QUICKBILL-RESTAURANT-2026-87AB92DE813591F63AD15B75';
 
 // ---------------------------------------------------------------------------
 // License result

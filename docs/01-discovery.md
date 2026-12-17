@@ -145,6 +145,8 @@ Other settings in SharedPreferences: tax and service rates, paper width, currenc
 
 ### ⚠️ Findings that matter before anything else
 
+> **Update (Phase 1):** items 1–4 are fixed. See [ADR-001](adr/001-separate-copy.md) and the [CHANGELOG](../CHANGELOG.md). No one-time move of the database was needed, because the restaurant edition has never been installed.
+
 These come from reading how the app stores its data on Windows.
 
 1. **The copy would share the perfume app's settings, menu, PIN and licence on the same PC.** SharedPreferences and `license.key` are stored under `%APPDATA%\<CompanyName>\<ProductName>`, which comes from `windows/runner/Runner.rc`. Both apps say `com.example` / `quickbill`. That folder already exists on this dev PC. **Running the restaurant copy before this is changed could overwrite the perfume app's dev data** (for example, a catalog reset). Fix: give the copy its own company and product name. *Do not `flutter run` the copy until this is done.*

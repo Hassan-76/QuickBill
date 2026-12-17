@@ -1,14 +1,15 @@
-; Inno Setup Script for QuickBill POS (perfume edition)
+; Inno Setup Script for QuickBill Restaurant
 ; Generates a universal, certificate-free setup executable (.exe)
 
-#define MyAppName "QuickBill"
+#define MyAppName "QuickBill Restaurant"
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "QuickBill"
-#define MyAppExeName "quickbill.exe"
+#define MyAppExeName "quickbill_restaurant.exe"
 #define MyAppSourceDir "..\build\windows\x64\runner\Release"
 
 [Setup]
-AppId={{9F82C4A2-34D2-4748-8C1A-E0D5A3A3423A}
+; Own AppId so it never installs over the original QuickBill (perfume edition).
+AppId={{1E9D08C2-30B8-4FA2-BCF8-1C4E5EE28F26}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -16,7 +17,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=D:\Projects\Builds
-OutputBaseFilename=QuickBill_Setup_v1.0.0
+OutputBaseFilename=QuickBillRestaurant_Setup_v{#MyAppVersion}
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 Compression=lzma2/max
 SolidCompression=yes

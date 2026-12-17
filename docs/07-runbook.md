@@ -38,13 +38,13 @@ dart run tool/keygen.dart sign <MACHINE-CODE> "<Restaurant Name>" 2027-12-31
 
 Leave out the date for a licence that never expires. The restaurant name is printed in the app header and on receipts.
 
-### Planned change: a separate salt for the restaurant edition (Phase 1)
+### Each product has its own salt
 
-Today the copy still uses the perfume app's salt (`QUICKBILL-ORIGINAL-…`). With the same salt and key, **a licence issued for the perfume app would also unlock the restaurant edition on the same PC**, and the reverse.
+The restaurant edition uses its own salt (`QUICKBILL-RESTAURANT-2026-…`, changed in Phase 1). The original uses `QUICKBILL-ORIGINAL-…`. Because of this, **one PC shows a different machine code in each product**, so a licence only works for the product it was issued for. `test/license_test.dart` checks that a licence issued for the original is rejected here.
 
-In Phase 1 the restaurant edition gets its own salt. A PC will then show a *different* machine code in each product, so each licence only works for the product it was issued for. The keygen doesn't need any change, because it signs whatever machine code it is given.
+The keygen needed no change, because it signs whatever machine code it is given. Always generate a licence from the code shown on the **restaurant edition's** activation screen.
 
-A licence that already exists for a restaurant PC would stop working after that change. That's fine, since none have been issued yet.
+The saved licence is stored at `%APPDATA%\QuickBill\QuickBill Restaurant\license.key`.
 
 ### Licences and the AI server (Phase 3)
 

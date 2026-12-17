@@ -9,10 +9,14 @@ import 'providers/settings_provider.dart';
 import 'screens/app_shell.dart';
 import 'activation_screen.dart';
 import 'license_service.dart';
+import 'services/database_helper.dart';
 import 'utils/fragrance_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Keep the orders database in the app-support folder, not the working dir.
+  await DatabaseHelper.useAppSupportStorage();
 
   // Check license at startup
   final licenseService = LicenseService();

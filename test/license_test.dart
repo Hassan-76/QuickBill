@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickbill/license_service.dart';
@@ -120,5 +121,29 @@ void main() {
     expect((await svc.verify('abc.def.ghi')).isValid, isFalse);
     expect((await svc.verify('random garbage @@@ !!!')).isValid, isFalse);
     expect((await svc.verify('.')).isValid, isFalse);
+  });
+
+  test('Licence issued for the original QuickBill (perfume) is rejected',
+      () async {
+    // Machine code as the original QuickBill computes it, with its old salt.
+    String originalMachineCode(String deviceId) {
+      final digest = crypto.sha256
+          .convert(utf8.encode('QUICKBILL-ORIGINAL-2026-X9K2P4L7R1M8B3W6Q5Z0|$deviceId'))
+          .bytes
+          .sublist(0, 10);
+      final hex = digest
+          .map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join();
+      return [for (var i = 0; i < 20; i += 5) hex.substring(i, i + 5)]
+          .join('-');
+    }
+
+    final perfumeCode = originalMachineCode(deviceA);
+    expect(await _machineCode(deviceA), isNot(perfumeCode));
+
+    final (license, pubKey) =
+        await _signPayload({'m': perfumeCode, 'r': 'Original Shop'});
+    final status = await _makeService(deviceA, pubKey).verify(license);
+    expect(status.isValid, isFalse);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
@@ -18,6 +19,25 @@ class DatabaseHelper {
     if (_database != null) return _database!;
     _database = await _initDB('quickbill.db');
     return _database!;
+  }
+
+  /// Stores the database in the per-user app-support folder
+  /// (%APPDATA%\QuickBill\QuickBill Restaurant\databases on Windows).
+  ///
+  /// Without this, sqflite_common_ffi uses `<working dir>\.dart_tool\...`, so
+  /// the orders file would move depending on how the app was launched.
+  /// Call once at startup, before the first database access. Tests skip it
+  /// and point sqflite at a temp folder instead (test/helpers/test_db.dart).
+  static Future<void> useAppSupportStorage() async {
+    if (kIsWeb) return;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+    final supportDir = await getApplicationSupportDirectory();
+    final dbDir = Directory(join(supportDir.path, 'databases'));
+    await dbDir.create(recursive: true);
+    await databaseFactory.setDatabasesPath(dbDir.path);
   }
 
   Future<Database> _initDB(String filePath) async {
