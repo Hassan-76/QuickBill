@@ -45,7 +45,7 @@ class CartItemTile extends StatelessWidget {
 
     if (compact) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         child: Row(
           children: [
             Expanded(
@@ -54,42 +54,49 @@ class CartItemTile extends StatelessWidget {
                 children: [
                   Text(item.menuItem.name,
                       style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600, fontSize: 13)),
+                          fontWeight: FontWeight.w600, fontSize: 14)),
+                  const SizedBox(height: 2),
                   Text(
-                      '$currencySymbol${item.menuItem.price.toStringAsFixed(2)} ea',
+                      '$currencySymbol${item.menuItem.price.toStringAsFixed(2)} each',
                       style: GoogleFonts.inter(
                           fontSize: 11, color: cs.onSurfaceVariant)),
                 ],
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.remove, size: 16),
-              onPressed: () => cart.decrementItem(item.menuItem.id),
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              padding: EdgeInsets.zero,
-              iconSize: 16,
-            ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(6),
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(20),
               ),
-              child: Text('${item.quantity}',
-                  style: GoogleFonts.inter(
-                      fontSize: 13, fontWeight: FontWeight.w700)),
-            ),
-            IconButton(
-              icon: Icon(Icons.add,
-                  size: 16,
-                  color: atStockLimit
-                      ? Colors.amber.shade800
-                      : null),
-              onPressed: () =>
-                  _handleIncrement(context, cart, isTracked, maxStock),
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              padding: EdgeInsets.zero,
-              iconSize: 16,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove, size: 16),
+                    tooltip: 'One less',
+                    onPressed: () => cart.decrementItem(item.menuItem.id),
+                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                    padding: EdgeInsets.zero,
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 18),
+                    child: Text('${item.quantity}',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.add,
+                        size: 16,
+                        color: atStockLimit ? Colors.amber.shade800 : null),
+                    tooltip: 'One more',
+                    onPressed: () =>
+                        _handleIncrement(context, cart, isTracked, maxStock),
+                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
             ),
             // Grows to fit large totals (e.g. "Rs. 12000.00") instead of
             // wrapping mid-number; the minimum keeps short totals aligned.
@@ -102,7 +109,7 @@ class CartItemTile extends StatelessWidget {
                   textAlign: TextAlign.right,
                   softWrap: false,
                   style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w700, fontSize: 13),
+                      fontWeight: FontWeight.w700, fontSize: 14),
                 ),
               ),
             ),
