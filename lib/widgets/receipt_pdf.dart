@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../models/order_options.dart';
 import '../models/receipt.dart';
 
 /// Generates the plain-text receipt data for the QR code.
@@ -14,7 +15,9 @@ String generateReceiptQrData(Receipt receipt, String currencySymbol, {String res
   buffer.writeln('Receipt #: ${receipt.id}');
   buffer.writeln(
       'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime)}');
-  buffer.writeln('Order #: ${receipt.tableNumber}');
+  buffer.writeln('Type: ${receipt.orderType}');
+  final table = tableLabel(receipt.orderType, receipt.tableNumber);
+  if (table != null) buffer.writeln(table);
   buffer.writeln('Payment: ${receipt.paymentMethod}');
   if (receipt.customerName.isNotEmpty) {
     buffer.writeln('Customer: ${receipt.customerName}');
@@ -122,8 +125,8 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
       _infoRow('Receipt #', receipt.id, monoStyle),
       _infoRow('Type', receipt.orderType, monoStyle),
       _infoRow('Date', dateStr, monoStyle),
-      if (receipt.tableNumber != 'N/A' && receipt.tableNumber.isNotEmpty)
-        _infoRow('Order #', receipt.tableNumber, monoStyle),
+      if (tableLabel(receipt.orderType, receipt.tableNumber) != null)
+        _infoRow('Table', receipt.tableNumber, monoStyle),
       _infoRow('Payment', receipt.paymentMethod, monoStyle),
       if (receipt.customerName.isNotEmpty)
         _infoRow('Customer', receipt.customerName, monoStyle),

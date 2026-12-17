@@ -14,10 +14,15 @@ class SettingsProvider with ChangeNotifier {
   // Theme mode
   ThemeMode _themeMode = ThemeMode.system;
 
+  // Number of dine-in tables shown in the table picker (1..kMaxTables)
+  static const int kMaxTables = 60;
+  int _tableCount = 12;
+
   int get paperWidthMm => _paperWidthMm;
   String get currencySymbol => _currencySymbol;
   bool get showQrCode => _showQrCode;
   ThemeMode get themeMode => _themeMode;
+  int get tableCount => _tableCount;
 
   SettingsProvider() {
     _load();
@@ -34,6 +39,7 @@ class SettingsProvider with ChangeNotifier {
       _currencySymbol = savedCurrency;
     }
     _showQrCode = prefs.getBool('show_qr_code') ?? true;
+    _tableCount = (prefs.getInt('table_count') ?? 12).clamp(1, kMaxTables);
     
     final themeIndex = prefs.getInt('theme_mode') ?? 0;
     _themeMode = ThemeMode.values[themeIndex];
@@ -60,6 +66,13 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('show_qr_code', show);
+  }
+
+  Future<void> setTableCount(int count) async {
+    _tableCount = count.clamp(1, kMaxTables);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('table_count', _tableCount);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {

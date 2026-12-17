@@ -5,6 +5,7 @@ import '../providers/cart_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
+import '../widgets/order_type_selector.dart';
 import 'bill_screen.dart';
 
 class CartScreen extends StatefulWidget {
@@ -17,20 +18,6 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  final TextEditingController _tableController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _tableController.text = context.read<CartProvider>().tableNumber;
-  }
-
-  @override
-  void dispose() {
-    _tableController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -58,17 +45,9 @@ class _CartScreenState extends State<CartScreen> {
           }
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: TextField(
-                  controller: _tableController,
-                  decoration: const InputDecoration(
-                    labelText: 'Order # (Optional)',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.tag),
-                  ),
-                  onChanged: (val) => cart.setTableNumber(val),
-                ),
+              const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: OrderTypeSelector(),
               ),
               Expanded(
                 child: ListView.builder(

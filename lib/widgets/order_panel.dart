@@ -5,6 +5,7 @@ import '../providers/cart_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
+import '../widgets/order_type_selector.dart';
 import '../utils/restaurant_theme.dart';
 
 class OrderPanel extends StatefulWidget {
@@ -17,20 +18,6 @@ class OrderPanel extends StatefulWidget {
 }
 
 class _OrderPanelState extends State<OrderPanel> {
-  final _tableController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _tableController.text = context.read<CartProvider>().tableNumber;
-  }
-
-  @override
-  void dispose() {
-    _tableController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -95,23 +82,10 @@ class _OrderPanelState extends State<OrderPanel> {
                 ),
               ),
 
-              // Order number
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: TextField(
-                  controller: _tableController,
-                  decoration: InputDecoration(
-                    labelText: 'Order #',
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.tag, size: 18),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                    labelStyle: GoogleFonts.inter(fontSize: 13),
-                  ),
-                  style: GoogleFonts.inter(fontSize: 14),
-                  onChanged: (val) => cart.setTableNumber(val),
-                ),
+              // Order type and table
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: OrderTypeSelector(compact: true),
               ),
 
               // Items

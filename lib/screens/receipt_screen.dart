@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../models/order_options.dart';
 import '../models/receipt.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
@@ -107,8 +108,8 @@ class ReceiptScreen extends StatelessWidget {
                         _infoRow('Receipt #', receipt.id),
                         _infoRow('Order Type', receipt.orderType),
                         _infoRow('Date', dateStr),
-                        if (receipt.tableNumber != 'N/A' && receipt.tableNumber.isNotEmpty)
-                          _infoRow('Order #', receipt.tableNumber),
+                        if (tableLabel(receipt.orderType, receipt.tableNumber) != null)
+                          _infoRow('Table', receipt.tableNumber),
                         _infoRow('Payment', receipt.paymentMethod),
                         if (receipt.customerName.isNotEmpty)
                           _infoRow('Customer', receipt.customerName),

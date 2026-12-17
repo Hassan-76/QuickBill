@@ -35,7 +35,7 @@ class Receipt {
     this.customerName = '',
     this.customerContact = '',
     this.customerAddress = '',
-    this.orderType = 'In-Store',
+    this.orderType = 'Takeaway',
   });
 
   Map<String, dynamic> toJson() {
@@ -92,7 +92,7 @@ class Receipt {
       customerName: json['customerName'] ?? '',
       customerContact: json['customerContact'] ?? '',
       customerAddress: json['customerAddress'] ?? '',
-      orderType: json['orderType'] ?? 'In-Store',
+      orderType: json['orderType'] ?? 'Takeaway',
     );
   }
 }

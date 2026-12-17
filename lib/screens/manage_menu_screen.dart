@@ -783,6 +783,51 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
+                                      Text('Dine-in Tables',
+                                          style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              color: cs.onSurfaceVariant)),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton.outlined(
+                                            key: const Key('tablesMinus'),
+                                            tooltip: 'Fewer tables',
+                                            icon: const Icon(Icons.remove),
+                                            onPressed: settings.tableCount > 1
+                                                ? () => settings.setTableCount(
+                                                    settings.tableCount - 1)
+                                                : null,
+                                          ),
+                                          SizedBox(
+                                            width: 44,
+                                            child: Text(
+                                              '${settings.tableCount}',
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.outfit(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                          IconButton.outlined(
+                                            key: const Key('tablesPlus'),
+                                            tooltip: 'More tables',
+                                            icon: const Icon(Icons.add),
+                                            onPressed: settings.tableCount <
+                                                    SettingsProvider.kMaxTables
+                                                ? () => settings.setTableCount(
+                                                    settings.tableCount + 1)
+                                                : null,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
                                       Text('Receipt QR Code',
                                           style: GoogleFonts.inter(
                                               fontSize: 13,

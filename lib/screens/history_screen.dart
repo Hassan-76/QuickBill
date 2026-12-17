@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/order_options.dart';
 import '../providers/receipt_provider.dart';
 import '../providers/settings_provider.dart';
 import 'receipt_screen.dart';
@@ -154,7 +155,11 @@ class HistoryScreen extends StatelessWidget {
                             title: Text('Receipt #${receipt.id}',
                                 style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
                             subtitle: Text(
-                                '${DateFormat('h:mm a').format(receipt.dateTime)} • Order #${receipt.tableNumber}',
+                                [
+                                  DateFormat('h:mm a').format(receipt.dateTime),
+                                  receipt.orderType,
+                                  ?tableLabel(receipt.orderType, receipt.tableNumber),
+                                ].join(' • '),
                                 style: GoogleFonts.inter(fontSize: 12, color: cs.onSurfaceVariant)),
                             trailing: Text(
                               '$currencySymbol${receipt.grandTotal.toStringAsFixed(2)}',

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/cart_item.dart';
 import '../models/menu_item.dart';
+import '../models/order_options.dart';
 import '../models/receipt.dart';
 
 class CartProvider with ChangeNotifier {
@@ -11,12 +12,12 @@ class CartProvider with ChangeNotifier {
   String _customerName = '';
   String _customerContact = '';
   String _customerAddress = '';
-  String _orderType = 'In-Store';
+  String _orderType = OrderType.takeaway;
 
   double _taxRate = 0.0;
   double _serviceChargeRate = 0.0;
   double _discountAmount = 0.0;
-  String _paymentMethod = 'Cash';
+  String _paymentMethod = PaymentMethod.cash;
 
   CartProvider() {
     _loadSettings();
@@ -123,11 +124,18 @@ class CartProvider with ChangeNotifier {
 
   void setOrderType(String type) {
     _orderType = type;
-    if (_orderType != 'Delivery') {
+    if (_orderType != OrderType.dineIn) {
+      _tableNumber = '';
+    }
+    if (_orderType != OrderType.delivery) {
       _customerAddress = '';
     }
     notifyListeners();
   }
+
+  /// Dine-in orders must name a table before checkout.
+  bool get needsTable =>
+      _orderType == OrderType.dineIn && _tableNumber.trim().isEmpty;
 
   void setTaxRate(double rate) {
     if (rate < 0) rate = 0;
@@ -159,9 +167,9 @@ class CartProvider with ChangeNotifier {
     _customerName = '';
     _customerContact = '';
     _customerAddress = '';
-    _orderType = 'In-Store';
+    _orderType = OrderType.takeaway;
     _discountAmount = 0.0;
-    _paymentMethod = 'Cash';
+    _paymentMethod = PaymentMethod.cash;
     notifyListeners();
   }
 
@@ -169,7 +177,9 @@ class CartProvider with ChangeNotifier {
     return Receipt(
       id: const Uuid().v4().substring(0, 8).toUpperCase(),
       dateTime: DateTime.now(),
-      tableNumber: _tableNumber.isEmpty ? 'N/A' : _tableNumber,
+      tableNumber: _orderType == OrderType.dineIn && _tableNumber.trim().isNotEmpty
+          ? _tableNumber.trim()
+          : kNoTable,
       // Deep copy so later cart or menu edits can't alter a placed order.
       items: _items
           .map((i) =>

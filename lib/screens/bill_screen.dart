@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../models/order_options.dart';
 import '../models/receipt.dart';
 import '../providers/cart_provider.dart';
 import '../providers/inventory_provider.dart';
@@ -10,6 +11,7 @@ import '../providers/settings_provider.dart';
 import '../services/database_helper.dart';
 import '../license_service.dart';
 import '../utils/restaurant_theme.dart';
+import '../widgets/order_type_selector.dart';
 import 'receipt_screen.dart';
 
 class BillScreen extends StatefulWidget {
@@ -197,31 +199,7 @@ class _BillScreenState extends State<BillScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: SegmentedButton<String>(
-                              segments: const [
-                                ButtonSegment<String>(
-                                  value: 'In-Store',
-                                  label: Text('In-Store'),
-                                  icon: Icon(Icons.storefront),
-                                ),
-                                ButtonSegment<String>(
-                                  value: 'Delivery',
-                                  label: Text('Delivery'),
-                                  icon: Icon(Icons.local_shipping),
-                                ),
-                              ],
-                              selected: {
-                                cart.orderType == 'Takeaway'
-                                    ? 'In-Store'
-                                    : cart.orderType,
-                              },
-                              onSelectionChanged: (Set<String> newSelection) {
-                                cart.setOrderType(newSelection.first);
-                              },
-                            ),
-                          ),
+                          const OrderTypeSelector(),
                           const SizedBox(height: 16),
                           TextField(
                             controller: _customerNameController,
@@ -269,7 +247,7 @@ class _BillScreenState extends State<BillScreen> {
                               );
                             },
                           ),
-                          if (cart.orderType == 'Delivery') ...[
+                          if (cart.orderType == OrderType.delivery) ...[
                             const SizedBox(height: 12),
                             TextField(
                               controller: _customerAddressController,
@@ -316,14 +294,20 @@ class _BillScreenState extends State<BillScreen> {
                             child: SegmentedButton<String>(
                               segments: const [
                                 ButtonSegment<String>(
-                                  value: 'Cash',
-                                  label: Text('Cash'),
+                                  value: PaymentMethod.cash,
+                                  label: Text(PaymentMethod.cash),
                                   icon: Icon(Icons.money),
                                 ),
                                 ButtonSegment<String>(
-                                  value: 'Card',
-                                  label: Text('Card'),
+                                  value: PaymentMethod.card,
+                                  label: Text(PaymentMethod.card),
                                   icon: Icon(Icons.credit_card),
+                                ),
+                                ButtonSegment<String>(
+                                  value: PaymentMethod.online,
+                                  label: Text('Online'),
+                                  tooltip: 'JazzCash, Easypaisa, Raast or bank transfer',
+                                  icon: Icon(Icons.phone_android),
                                 ),
                               ],
                               selected: {cart.paymentMethod},
@@ -436,6 +420,25 @@ class _BillScreenState extends State<BillScreen> {
                                   .read<ReceiptProvider>();
                               final inventoryProvider = context
                                   .read<InventoryProvider>();
+
+                              // Dine-in orders need a table
+                              if (cart.needsTable) {
+                                ScaffoldMessenger.of(context)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: const Text(
+                                        'Pick a table for this dine-in order.',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      backgroundColor: Colors.red.shade800,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                return;
+                              }
 
                               // Validate inventory before placing order
                               for (final item in cart.items) {

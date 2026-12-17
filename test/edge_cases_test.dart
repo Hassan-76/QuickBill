@@ -191,7 +191,7 @@ void main() {
         ..remove('orderType');
       final back = Receipt.fromJson(json);
       expect(back.customerName, '');
-      expect(back.orderType, 'In-Store');
+      expect(back.orderType, 'Takeaway');
     });
   });
 
