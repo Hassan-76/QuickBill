@@ -1,3 +1,4 @@
+import '../widgets/closing_report_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -69,14 +70,25 @@ class HistoryScreen extends StatelessWidget {
                           style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface),
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.chevron_right),
-                        onPressed: isToday
-                            ? null
-                            : () {
-                                final nextDate = viewingDate.add(const Duration(days: 1));
-                                provider.loadReceiptsForDate(nextDate);
-                              },
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right),
+                            onPressed: isToday
+                                ? null
+                                : () {
+                                    final nextDate = viewingDate.add(const Duration(days: 1));
+                                    provider.loadReceiptsForDate(nextDate);
+                                  },
+                          ),
+                          IconButton(
+                            key: const Key('closingReport'),
+                            tooltip: 'Closing report',
+                            icon: const Icon(Icons.summarize_outlined),
+                            onPressed: () => ClosingReportDialog.show(context, viewingDate, restaurantName),
+                          ),
+                        ],
                       ),
                     ],
                   ),
