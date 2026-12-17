@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
+import '../widgets/pairing_suggestions.dart';
 import '../widgets/order_type_selector.dart';
 import 'bill_screen.dart';
 
@@ -56,6 +57,7 @@ class _CartScreenState extends State<CartScreen> {
                   },
                 ),
               ),
+              const PairingSuggestions(),
               Container(
                 padding: const EdgeInsets.all(24.0),
                 decoration: BoxDecoration(

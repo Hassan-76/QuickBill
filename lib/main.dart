@@ -14,6 +14,7 @@ import 'activation_screen.dart';
 import 'license_service.dart';
 import 'services/database_helper.dart';
 import 'utils/restaurant_theme.dart';
+import 'providers/pairing_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => InventoryProvider()),
         ChangeNotifierProvider(create: (_) => KitchenProvider()),
+        ChangeNotifierProvider(create: (_) => PairingProvider()),
       ],
       child: QuickBillApp(initialLicenseStatus: licenseStatus),
     ),

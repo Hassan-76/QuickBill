@@ -6,6 +6,7 @@ import '../models/order_options.dart';
 import '../models/receipt.dart';
 import '../providers/cart_provider.dart';
 import '../providers/kitchen_provider.dart';
+import '../providers/pairing_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/receipt_provider.dart';
 import '../providers/settings_provider.dart';
@@ -479,6 +480,7 @@ class _BillScreenState extends State<BillScreen> {
                                 await inventoryProvider.loadInventory();
                                 if (context.mounted) {
                                   await context.read<KitchenProvider>().reload();
+                                  if (context.mounted) context.read<PairingProvider>().refreshIfStale();
                                 }
                                 // Empty the cart so going back can't re-submit it.
                                 cart.clearCart();

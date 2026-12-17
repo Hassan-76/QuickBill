@@ -6,6 +6,7 @@ import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
 import '../widgets/order_type_selector.dart';
 import '../utils/restaurant_theme.dart';
+import 'pairing_suggestions.dart';
 
 class OrderPanel extends StatefulWidget {
   final VoidCallback onProceedToCheckout;
@@ -128,6 +129,8 @@ class _OrderPanelState extends State<OrderPanel> {
                         },
                       ),
               ),
+
+              if (cart.items.isNotEmpty) const PairingSuggestions(),
 
               // Bottom totals + checkout button
               Container(
