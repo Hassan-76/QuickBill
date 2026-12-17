@@ -65,6 +65,16 @@ void main() {
             reason: '${item.name}: cost $c >= price ${item.price}');
       }
     });
+    test('every starter deal is cheaper than buying its parts', () async {
+      final items = {for (final i in await MenuRepository.activeItems()) i.id: i};
+      for (final deal in items.values.where((i) => i.isDeal)) {
+        var parts = 0.0;
+        for (final c in await KitchenRepository.dealComponents(deal.id)) {
+          parts += items[c.menuItemId]!.price * c.quantity;
+        }
+        expect(deal.price < parts, isTrue, reason: '${deal.name}: ${deal.price} vs $parts');
+      }
+    });
   });
 
   group('Cost', () {

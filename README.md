@@ -25,7 +25,9 @@ QuickBill already runs in a real fragrance store. This repository is the restaur
 - **Thermal receipts:** 80mm and 58mm PDFs with an optional QR code, which can be printed or shared.
 - **History:** orders by day with a daily summary and search.
 - **Menu management:** a restaurant starter menu (burgers, biryani, karahi, rolls, drinks, deals) that can be fully edited.
-- **Inventory:** stock levels, restocking, low-stock alerts and a history of stock changes.
+- **Kitchen:** ingredient stock (kg, L, pieces), recipes, restocking with the price paid, counts and waste, with a full history. Every sale uses up its ingredients.
+- **Cost and margin:** each dish's cost from its recipe (or typed in), and its margin. Deals are real bundles: they use their contents' stock and add up their cost.
+- **Safe orders:** each order, its lines (with price and cost at that moment) and its stock changes are saved together or not at all; an older order can never be overwritten.
 - **Security:** an admin PIN (SHA-256 hashed, locks after 5 wrong tries) and a machine-locked Ed25519 licence.
 - **Fully offline:** SQLite storage and bundled fonts. Nothing is downloaded at runtime.
 
@@ -63,19 +65,19 @@ The server (`server/`) and the evaluation suite (`evals/`) will be added in Phas
 
 | What | Where |
 |---|---|
-| Orders, inventory, stock history | `%APPDATA%\QuickBill\QuickBill Restaurant\databases\quickbill.db` |
-| Menu, settings, PIN | `%APPDATA%\QuickBill\QuickBill Restaurant\shared_preferences.json` |
+| Menu, orders, ingredients, recipes, stock history | `%APPDATA%\QuickBill\QuickBill Restaurant\databases\quickbill.db` |
+| Settings, PIN | `%APPDATA%\QuickBill\QuickBill Restaurant\shared_preferences.json` |
 | Licence | `%APPDATA%\QuickBill\QuickBill Restaurant\license.key` |
 
-To back up sales, copy `quickbill.db`. These paths are separate from the original QuickBill app, so both can be installed on the same PC ([ADR-001](docs/adr/001-separate-copy.md)).
+To back up the menu and sales, copy `quickbill.db`. These paths are separate from the original QuickBill app, so both can be installed on the same PC ([ADR-001](docs/adr/001-separate-copy.md)).
 
 ## Documentation
 
 | Doc | What's in it |
 |---|---|
 | [01 — Discovery](docs/01-discovery.md) | The customer, their day, pain points, success measures; what the codebase does today and what has to change |
-| 02 — Scope | *(Phase 2)* What we're building and deliberately not building |
-| 03 — Architecture | *(Phase 2)* System diagram, data model, data flow |
+| [02 — Scope](docs/02-scope.md) | What we're building and deliberately not building, by phase |
+| [03 — Architecture](docs/03-architecture.md) | System diagram, data model, checkout flow |
 | [ADRs](docs/adr/) | One record per important decision |
 | 04 — AI design | *(Phase 4)* System prompt, tools, guardrails, failure modes |
 | 05 — Evaluation | *(Phase 5)* Method, test data, metrics, results per run |
@@ -90,11 +92,11 @@ To back up sales, copy `quickbill.db`. These paths are separate from the origina
 lib/
 ├── main.dart                 # Startup: DB location, offline fonts, licence gate, theme
 ├── license_service.dart      # Machine code + Ed25519 licence verification
-├── data/default_menu.dart    # Restaurant starter menu (single source)
-├── models/                   # MenuItem, CartItem, Receipt, order options, inventory
-├── providers/                # Menu, Cart, Receipt, Settings, Inventory (ChangeNotifier)
-├── screens/                  # Menu, bill, receipt, history, inventory, manage menu
-├── services/                 # DatabaseHelper (SQLite), PinService
+├── data/                     # Starter menu, starter ingredients/recipes/deals
+├── models/                   # MenuItem, CartItem, Receipt, order options, inventory, kitchen
+├── providers/                # Menu, Cart, Receipt, Settings, Inventory, Kitchen
+├── screens/                  # Menu, bill, receipt, history, kitchen, inventory, manage menu
+├── services/                 # DatabaseHelper + schema, OrderService, Menu/Kitchen repositories, PinService
 ├── utils/                    # RestaurantTheme, menu icons
 └── widgets/                  # Order panel, order type selector, receipt PDF, PIN dialog
 assets/google_fonts/          # Bundled Inter, Outfit, Roboto Mono (+ OFL licences)

@@ -4,6 +4,27 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Phase 2 — kitchen data: menu in SQLite, ingredients, recipes, deals, safe orders
+
+#### Data model (DB version 7)
+- **Menu moved into SQLite** (`menu_items`, `categories`). Upgrading imports the menu saved by Phase 1; fresh installs get the starter menu. Removing an item or category now hides it, so old orders keep its name ([ADR-003](docs/adr/003-menu-in-sqlite.md)).
+- **Ingredients and recipes.** Ingredient stock in kg, g, L, ml or pieces; recipes say how much one dish uses; every sale uses up ingredients. Restock (with the price paid), set a counted amount, record waste, and see each ingredient's history. Ingredient stock may go below zero so a missed delivery shows up instead of blocking the till. Dish-level and ingredient movements share one ledger (`stock_transactions.item_kind`, `order_id`) ([ADR-004](docs/adr/004-ingredients-recipes-one-ledger.md)).
+- **Dish cost and margin.** Cost comes from the recipe and ingredient prices, or a cost the owner types. Starter ingredients, recipes and costs (2026 Lahore estimates) are included so margins show from day one.
+- **Deals are real bundles.** A deal lists what it contains; selling one uses the stock of its contents, and its cost is the sum of their costs. A deal can't contain itself or another deal. Family Karahi Deal repriced 3199 → 2899 so it is cheaper than its parts ([ADR-005](docs/adr/005-deals-as-bundles.md)).
+- **Safe orders.** Checkout saves the order, its lines (`order_items`, with price and cost at the time of sale) and all stock changes in **one transaction**. Receipt IDs are 10 characters, and a taken ID is retried instead of overwriting an older order. Old orders get `order_items` rows built from their saved items ([ADR-006](docs/adr/006-order-integrity.md)).
+
+#### Screens
+- **Kitchen** (replaces Inventory, PIN-gated): Ingredients, Recipes & Costs (price, cost and margin per item, recipe and deal editors, optional manual cost, "Make this a deal") and Dish Stock.
+- Manage Menu: the opening stock field now means "count this item as units" (for ready-made items); new dishes start untracked.
+
+#### Fixed (known issues from Phase 0)
+- Receipt ID collision could silently overwrite an older order.
+- Stock deduction was not in one transaction with the order.
+- Menu, cost and recipes had nowhere to live.
+
+#### Docs
+- New: [02-scope](docs/02-scope.md), [03-architecture](docs/03-architecture.md), ADR-003 to ADR-006. ADR-002 marked accepted.
+
 ### Phase 1 — restaurant basics
 
 #### Isolation from the original QuickBill ([ADR-001](docs/adr/001-separate-copy.md))

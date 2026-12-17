@@ -1,6 +1,6 @@
 # ADR-002: Stock never blocks a sale
 
-*Status: Proposed, 2026-12-17 (branch `phase-1/selling-rule`, waiting for review)*
+*Status: Accepted, 2026-12-17 (merged in Phase 1)*
 
 ## Context
 
