@@ -1,0 +1,313 @@
+import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import '../models/receipt.dart';
+
+/// Generates the plain-text receipt data for the QR code.
+/// This is the same data used on the in-app receipt screen.
+String generateReceiptQrData(Receipt receipt, String currencySymbol, {String restaurantName = 'QUICKBILL'}) {
+  final buffer = StringBuffer();
+  final cleanName = restaurantName
+      .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
+      .trim();
+  buffer.writeln(cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL');
+  buffer.writeln('Receipt #: ${receipt.id}');
+  buffer.writeln(
+      'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime)}');
+  buffer.writeln('Order #: ${receipt.tableNumber}');
+  buffer.writeln('Payment: ${receipt.paymentMethod}');
+  if (receipt.customerName.isNotEmpty) {
+    buffer.writeln('Customer: ${receipt.customerName}');
+  }
+  if (receipt.customerContact.isNotEmpty) {
+    buffer.writeln('Contact: ${receipt.customerContact}');
+  }
+  if (receipt.customerAddress.isNotEmpty) {
+    buffer.writeln('Address: ${receipt.customerAddress}');
+  }
+  buffer.writeln('--------------------------------');
+  for (var item in receipt.items) {
+    buffer.writeln(
+        '${item.menuItem.name} x${item.quantity}  $currencySymbol${item.lineTotal.toStringAsFixed(2)}');
+  }
+  buffer.writeln('--------------------------------');
+  buffer.writeln('Subtotal: $currencySymbol${receipt.subtotal.toStringAsFixed(2)}');
+  if (receipt.taxAmount > 0) {
+    buffer.writeln(
+      'Tax (${receipt.taxRate}%): $currencySymbol${receipt.taxAmount.toStringAsFixed(2)}');
+  }
+  if (receipt.serviceChargeAmount > 0) {
+    buffer.writeln(
+      'Service (${receipt.serviceChargeRate}%): $currencySymbol${receipt.serviceChargeAmount.toStringAsFixed(2)}');
+  }
+  if (receipt.discountAmount > 0) {
+    buffer.writeln(
+        'Discount: -$currencySymbol${receipt.discountAmount.toStringAsFixed(2)}');
+  }
+  buffer.writeln('--------------------------------');
+  buffer.writeln(
+      'GRAND TOTAL: $currencySymbol${receipt.grandTotal.toStringAsFixed(2)}');
+  buffer.writeln('================================');
+  return buffer.toString();
+}
+
+/// Builds a thermal-receipt-sized PDF for the given receipt.
+///
+/// [paperWidthMm] should be 80 (standard) or 58 (narrow).
+/// Height is dynamic — sized to fit content, not a fixed page.
+Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String currencySymbol, {bool showQrCode = true, String restaurantName = 'QUICKBILL'}) async {
+  final pdf = pw.Document();
+  final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime);
+  final cleanName = restaurantName
+      .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
+      .trim();
+  final displayTitle = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL';
+  final qrData = generateReceiptQrData(receipt, currencySymbol, restaurantName: displayTitle);
+
+  // Thermal paper dimensions
+  final double paperWidthPt = paperWidthMm * PdfPageFormat.mm;
+  final double marginPt = 3 * PdfPageFormat.mm; // Near-zero margins
+
+  // Adapt sizes for paper width
+  final bool isNarrow = paperWidthMm <= 58;
+  final double titleSize = isNarrow ? 12 : 14;
+  final double bodySize = isNarrow ? 7 : 8;
+  final double totalLabelSize = isNarrow ? 10 : 12;
+  final double grandTotalSize = isNarrow ? 12 : 14;
+  final double qrSize = isNarrow ? 90 : 120;
+  final double qtyColW = isNarrow ? 20 : 25;
+  final double priceColW = isNarrow ? 34 : 40;
+  final double totalColW = isNarrow ? 38 : 44;
+  final int dashCount = isNarrow ? 36 : 48;
+
+  // Use Courier (monospace) for that authentic thermal-receipt look
+  final monoStyle = pw.TextStyle(
+    font: pw.Font.courier(),
+    fontSize: bodySize,
+  );
+  final monoBold = pw.TextStyle(
+    font: pw.Font.courierBold(),
+    fontSize: bodySize,
+  );
+  final monoSmall = pw.TextStyle(
+    font: pw.Font.courier(),
+    fontSize: bodySize - 1,
+  );
+
+  // Build the content as a column so we can measure it
+  final content = pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      // Header
+      pw.Center(
+        child: pw.Text(displayTitle,
+            style: pw.TextStyle(
+                font: pw.Font.courierBold(), fontSize: titleSize)),
+      ),
+      pw.SizedBox(height: 2),
+      pw.Center(
+        child: pw.Text('Powered by PYK',
+            style: monoSmall),
+      ),
+      pw.SizedBox(height: 2),
+      pw.Center(
+        child: pw.Text('Luxury Fragrances & Perfume Studio',
+            style: monoSmall),
+      ),
+      pw.SizedBox(height: 6),
+      _dashes(dashCount, bodySize),
+      pw.SizedBox(height: 3),
+
+      // Info section
+      _infoRow('Receipt #', receipt.id, monoStyle),
+      _infoRow('Type', receipt.orderType, monoStyle),
+      _infoRow('Date', dateStr, monoStyle),
+      if (receipt.tableNumber != 'N/A' && receipt.tableNumber.isNotEmpty)
+        _infoRow('Order #', receipt.tableNumber, monoStyle),
+      _infoRow('Payment', receipt.paymentMethod, monoStyle),
+      if (receipt.customerName.isNotEmpty)
+        _infoRow('Customer', receipt.customerName, monoStyle),
+      if (receipt.customerContact.isNotEmpty)
+        _infoRow('Contact', receipt.customerContact, monoStyle),
+      if (receipt.customerAddress.isNotEmpty)
+        _infoRow('Address', receipt.customerAddress, monoStyle),
+      pw.SizedBox(height: 3),
+      _dashes(dashCount, bodySize),
+      pw.SizedBox(height: 3),
+
+      // Column headers
+      pw.Row(children: [
+        pw.Expanded(
+          child: pw.Text('Item', style: monoBold),
+        ),
+        pw.SizedBox(
+            width: qtyColW,
+            child: pw.Text('Qty',
+                style: monoBold, textAlign: pw.TextAlign.center)),
+        pw.SizedBox(
+            width: priceColW,
+            child: pw.Text('Price',
+                style: monoBold, textAlign: pw.TextAlign.right)),
+        pw.SizedBox(
+            width: totalColW,
+            child: pw.Text('Total',
+                style: monoBold, textAlign: pw.TextAlign.right)),
+      ]),
+      pw.SizedBox(height: 2),
+
+      // Line items
+      ...receipt.items.map((item) {
+        // Truncate long names to avoid column overflow
+        String name = item.menuItem.name;
+        final maxNameLen = isNarrow ? 14 : 18;
+        if (name.length > maxNameLen) {
+          name = '${name.substring(0, maxNameLen - 3)}...';
+        }
+        return pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 1),
+          child: pw.Row(children: [
+            pw.Expanded(
+              child: pw.Text(name, style: monoStyle),
+            ),
+            pw.SizedBox(
+                width: qtyColW,
+                child: pw.Text('${item.quantity}',
+                    style: monoStyle, textAlign: pw.TextAlign.center)),
+            pw.SizedBox(
+                width: priceColW,
+                child: pw.Text(
+                    '$currencySymbol${item.menuItem.price.toStringAsFixed(2)}',
+                    style: monoStyle,
+                    textAlign: pw.TextAlign.right)),
+            pw.SizedBox(
+                width: totalColW,
+                child: pw.Text(
+                    '$currencySymbol${item.lineTotal.toStringAsFixed(2)}',
+                    style: monoStyle,
+                    textAlign: pw.TextAlign.right)),
+          ]),
+        );
+      }),
+      pw.SizedBox(height: 3),
+      _dashes(dashCount, bodySize),
+      pw.SizedBox(height: 3),
+
+      // Totals
+      _totalRow('Subtotal', receipt.subtotal, totalLabelSize, currencySymbol),
+      if (receipt.taxRate > 0)
+        _totalRow('Tax (${receipt.taxRate}%)', receipt.taxAmount,
+            totalLabelSize, currencySymbol),
+      if (receipt.serviceChargeRate > 0)
+        _totalRow(
+            'Service (${receipt.serviceChargeRate}%)',
+            receipt.serviceChargeAmount,
+            totalLabelSize, currencySymbol),
+      if (receipt.discountAmount > 0)
+        _totalRow('Discount', -receipt.discountAmount, totalLabelSize, currencySymbol),
+      pw.SizedBox(height: 3),
+      _dashes(dashCount, bodySize),
+      pw.SizedBox(height: 4),
+
+      // Grand total
+      pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text('GRAND TOTAL',
+              style: pw.TextStyle(
+                  font: pw.Font.courierBold(),
+                  fontSize: grandTotalSize)),
+          pw.Text('$currencySymbol${receipt.grandTotal.toStringAsFixed(2)}',
+              style: pw.TextStyle(
+                  font: pw.Font.courierBold(),
+                  fontSize: grandTotalSize)),
+        ],
+      ),
+      pw.SizedBox(height: 8),
+      _dashes(dashCount, bodySize),
+      pw.SizedBox(height: 8),
+
+      if (showQrCode) ...[
+        // QR Code — same data as on-screen QR
+        pw.Center(
+          child: pw.BarcodeWidget(
+            barcode: pw.Barcode.qrCode(),
+            data: qrData,
+            width: qrSize,
+            height: qrSize,
+          ),
+        ),
+        pw.SizedBox(height: 4),
+        pw.Center(
+          child: pw.Text('Scan for digital copy',
+              style: monoSmall),
+        ),
+        pw.SizedBox(height: 6),
+        _dashes(dashCount, bodySize),
+        pw.SizedBox(height: 4),
+      ],
+
+      pw.Center(
+        child: pw.Text('Thank you for shopping with us!',
+            style: pw.TextStyle(
+                font: pw.Font.courier(),
+                fontSize: bodySize,
+                fontStyle: pw.FontStyle.italic)),
+      ),
+      pw.SizedBox(height: 6),
+    ],
+  );
+
+  // Use a very tall page and let the content determine actual height.
+  // The printing package will crop to content.
+  pdf.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat(
+        paperWidthPt,
+        // Use a generous max height; content will be shorter
+        1000 * PdfPageFormat.mm,
+        marginLeft: marginPt,
+        marginRight: marginPt,
+        marginTop: marginPt,
+        marginBottom: marginPt,
+      ),
+      build: (pw.Context context) => content,
+    ),
+  );
+
+  return pdf;
+}
+
+pw.Widget _dashes(int count, double fontSize) {
+  return pw.Text(
+    '-' * count,
+    style: pw.TextStyle(font: pw.Font.courier(), fontSize: fontSize),
+    maxLines: 1,
+  );
+}
+
+pw.Widget _infoRow(String label, String value, pw.TextStyle style) {
+  return pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(vertical: 1),
+    child: pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Text(label, style: style),
+        pw.Text(value, style: style),
+      ],
+    ),
+  );
+}
+
+pw.Widget _totalRow(String label, double amount, double fontSize, String currencySymbol) {
+  final style = pw.TextStyle(font: pw.Font.courier(), fontSize: fontSize);
+  return pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(vertical: 1),
+    child: pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Text(label, style: style),
+        pw.Text('$currencySymbol${amount.toStringAsFixed(2)}', style: style),
+      ],
+    ),
+  );
+}

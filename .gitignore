@@ -1,0 +1,66 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# License signing key — NEVER commit this
+private.key
+
+# Environment files and secrets (API keys live only in .env / Vercel env vars)
+.env
+.env.*
+!.env.example
+*.pem
+license.key
+
+# Licence keygen: lives only in the original QuickBill folder, never here
+tool/keygen.dart
+
+# Server build output and dependencies
+server/node_modules/
+server/.vercel/
+server/dist/
+
+# Eval run outputs that may be large (results summaries are committed under evals/results/)
+evals/.cache/

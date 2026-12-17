@@ -1,0 +1,579 @@
+import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:uuid/uuid.dart';
+import '../models/cart_item.dart';
+import '../models/receipt.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDB('quickbill.db');
+    return _database!;
+  }
+
+  Future<Database> _initDB(String filePath) async {
+    if (kIsWeb) {
+      throw UnsupportedError('sqflite is not supported on Web');
+    }
+
+    // Initialize FFI for Windows/Linux desktop
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, filePath);
+
+    return await openDatabase(
+      path,
+      version: 6,
+      onCreate: _createDB,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          try {
+            await db.execute(
+                "ALTER TABLE orders ADD COLUMN customerAddress TEXT DEFAULT ''");
+          } catch (e) {
+            debugPrint('Migration error v2: $e');
+          }
+        }
+        if (oldVersion < 3) {
+          try {
+            await db.execute(
+                "ALTER TABLE orders ADD COLUMN orderType TEXT DEFAULT 'Dine-in'");
+          } catch (e) {
+            debugPrint('Migration error v3: $e');
+          }
+          try {
+            await db.execute(
+                "ALTER TABLE orders ADD COLUMN customerAddress TEXT DEFAULT ''");
+          } catch (e) {
+            debugPrint('Migration error v3.1: $e');
+          }
+        }
+        if (oldVersion < 4) {
+          try {
+            await db.execute(
+                "ALTER TABLE orders ADD COLUMN orderType TEXT DEFAULT 'Dine-in'");
+          } catch (e) {
+            debugPrint('Migration error v4: $e');
+          }
+          try {
+            await db.execute(
+                "ALTER TABLE orders ADD COLUMN customerAddress TEXT DEFAULT ''");
+          } catch (e) {
+            debugPrint('Migration error v4.1: $e');
+          }
+        }
+        if (oldVersion < 5) {
+          try {
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS inventory (
+                id TEXT PRIMARY KEY,
+                menuItemId TEXT NOT NULL,
+                currentStock INTEGER NOT NULL DEFAULT 0,
+                lowStockThreshold INTEGER NOT NULL DEFAULT 5,
+                lastRestockedAt TEXT,
+                trackStock INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (menuItemId) REFERENCES menu_items(id) ON DELETE CASCADE
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS stock_transactions (
+                id TEXT PRIMARY KEY,
+                inventoryId TEXT NOT NULL,
+                menuItemId TEXT NOT NULL,
+                type TEXT NOT NULL,
+                quantity INTEGER NOT NULL,
+                previousStock INTEGER NOT NULL,
+                newStock INTEGER NOT NULL,
+                note TEXT DEFAULT '',
+                createdAt TEXT NOT NULL,
+                FOREIGN KEY (inventoryId) REFERENCES inventory(id)
+              )
+            ''');
+
+            // Seed default inventory rows for existing items from SharedPreferences
+            final prefs = await SharedPreferences.getInstance();
+            final customMenuJson = prefs.getString('custom_menu_items');
+            if (customMenuJson != null && customMenuJson.isNotEmpty) {
+              try {
+                final List<dynamic> decoded = jsonDecode(customMenuJson);
+                for (final item in decoded) {
+                  final mId = (item['id'] ?? '').toString();
+                  if (mId.isNotEmpty) {
+                    final existing = await db.query('inventory',
+                        where: 'menuItemId = ?', whereArgs: [mId], limit: 1);
+                    if (existing.isEmpty) {
+                      await db.insert('inventory', {
+                        'id': const Uuid().v4(),
+                        'menuItemId': mId,
+                        'currentStock': 0,
+                        'lowStockThreshold': 5,
+                        'lastRestockedAt': null,
+                        // Tracked so items stay sellable once restocked
+                        // (untracked items are blocked from sale).
+                        'trackStock': 1,
+                      });
+                    }
+                  }
+                }
+              } catch (e) {
+                debugPrint('Migration error seeding v5: $e');
+              }
+            }
+          } catch (e) {
+            debugPrint('Migration error v5: $e');
+          }
+        }
+        if (oldVersion < 6) {
+          // The v5 upgrade seeded existing items as untracked with 0 stock and
+          // no history, which now blocks them from sale. Turn tracking on for
+          // exactly those rows; items the user untracked after stocking or
+          // restocking them keep their setting.
+          try {
+            await db.execute('''
+              UPDATE inventory SET trackStock = 1
+              WHERE trackStock = 0
+                AND currentStock = 0
+                AND id NOT IN (SELECT inventoryId FROM stock_transactions)
+            ''');
+          } catch (e) {
+            debugPrint('Migration error v6: $e');
+          }
+        }
+      },
+    );
+  }
+
+  Future _createDB(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,
+        dateTime TEXT NOT NULL,
+        tableNumber TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        subtotal REAL NOT NULL,
+        taxRate REAL NOT NULL,
+        taxAmount REAL NOT NULL,
+        serviceChargeRate REAL NOT NULL,
+        serviceChargeAmount REAL NOT NULL,
+        discountAmount REAL NOT NULL,
+        grandTotal REAL NOT NULL,
+        paymentMethod TEXT NOT NULL,
+        customerName TEXT NOT NULL,
+        customerContact TEXT NOT NULL,
+        customerAddress TEXT NOT NULL,
+        orderType TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE inventory (
+        id TEXT PRIMARY KEY,
+        menuItemId TEXT NOT NULL,
+        currentStock INTEGER NOT NULL DEFAULT 0,
+        lowStockThreshold INTEGER NOT NULL DEFAULT 5,
+        lastRestockedAt TEXT,
+        trackStock INTEGER NOT NULL DEFAULT 1,
+        FOREIGN KEY (menuItemId) REFERENCES menu_items(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE stock_transactions (
+        id TEXT PRIMARY KEY,
+        inventoryId TEXT NOT NULL,
+        menuItemId TEXT NOT NULL,
+        type TEXT NOT NULL,
+        quantity INTEGER NOT NULL,
+        previousStock INTEGER NOT NULL,
+        newStock INTEGER NOT NULL,
+        note TEXT DEFAULT '',
+        createdAt TEXT NOT NULL,
+        FOREIGN KEY (inventoryId) REFERENCES inventory(id)
+      )
+    ''');
+  }
+
+  // ===========================================================================
+  // Orders & Receipts
+  // ===========================================================================
+
+  Future<void> addReceipt(Receipt receipt) async {
+    final db = await instance.database;
+    final map = receipt.toJson();
+
+    // Convert items list to a JSON string for SQLite storage
+    final itemsJson = jsonEncode(map['items']);
+    map.remove('items');
+    map['items_json'] = itemsJson;
+
+    await db.insert('orders', map,
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Retrieves receipts for a specific calendar date (midnight to 23:59:59)
+  Future<List<Receipt>> getReceiptsForDate(DateTime date) async {
+    final db = await instance.database;
+    final startOfDay =
+        DateTime(date.year, date.month, date.day).toIso8601String();
+    // Exclusive upper bound: microsecond timestamps after 23:59:59.999
+    // would sort past an inclusive "...999" bound and be dropped.
+    final startOfNextDay =
+        DateTime(date.year, date.month, date.day + 1).toIso8601String();
+
+    final maps = await db.query(
+      'orders',
+      where: 'dateTime >= ? AND dateTime < ?',
+      whereArgs: [startOfDay, startOfNextDay],
+      orderBy: 'dateTime DESC',
+    );
+
+    return _mapsToReceipts(maps);
+  }
+
+  /// Retrieves receipts strictly BEFORE the start of a given date, with pagination
+  Future<List<Receipt>> getOlderReceipts(DateTime beforeDate,
+      {int limit = 50, int offset = 0}) async {
+    final db = await instance.database;
+    final startOfDay =
+        DateTime(beforeDate.year, beforeDate.month, beforeDate.day)
+            .toIso8601String();
+
+    final maps = await db.query(
+      'orders',
+      where: 'dateTime < ?',
+      whereArgs: [startOfDay],
+      orderBy: 'dateTime DESC',
+      limit: limit,
+      offset: offset,
+    );
+
+    return _mapsToReceipts(maps);
+  }
+
+  /// Search receipts across all dates by ID, customer name, or contact info
+  Future<List<Receipt>> searchReceipts(String query) async {
+    final db = await instance.database;
+    // Escape LIKE wildcards so '%' and '_' in the query match literally.
+    final escaped = query
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    final likeQuery = '%$escaped%';
+
+    final maps = await db.query(
+      'orders',
+      where: r"id LIKE ? ESCAPE '\' OR customerName LIKE ? ESCAPE '\' "
+          r"OR customerContact LIKE ? ESCAPE '\'",
+      whereArgs: [likeQuery, likeQuery, likeQuery],
+      orderBy: 'dateTime DESC',
+      limit: 100, // Limit results for performance
+    );
+
+    return _mapsToReceipts(maps);
+  }
+
+  /// Get the most recent address for a given contact number
+  Future<String?> getAddressForContact(String contact) async {
+    if (contact.trim().isEmpty) return null;
+
+    final db = await instance.database;
+    final maps = await db.query(
+      'orders',
+      columns: ['customerAddress'],
+      where: "customerContact = ? AND customerAddress != ''",
+      whereArgs: [contact],
+      orderBy: 'dateTime DESC',
+      limit: 1,
+    );
+
+    if (maps.isNotEmpty) {
+      return maps.first['customerAddress'] as String?;
+    }
+    return null;
+  }
+
+  /// Get a daily summary (total revenue, count) for a specific date
+  Future<Map<String, dynamic>> getDailySummary(DateTime date) async {
+    final db = await instance.database;
+    final startOfDay =
+        DateTime(date.year, date.month, date.day).toIso8601String();
+    // Exclusive upper bound: microsecond timestamps after 23:59:59.999
+    // would sort past an inclusive "...999" bound and be dropped.
+    final startOfNextDay =
+        DateTime(date.year, date.month, date.day + 1).toIso8601String();
+
+    final result = await db.rawQuery('''
+      SELECT COUNT(*) as count, SUM(grandTotal) as revenue
+      FROM orders
+      WHERE dateTime >= ? AND dateTime < ?
+    ''', [startOfDay, startOfNextDay]);
+
+    if (result.isNotEmpty) {
+      return {
+        'count': result.first['count'] ?? 0,
+        'revenue': result.first['revenue'] ?? 0.0,
+      };
+    }
+    return {'count': 0, 'revenue': 0.0};
+  }
+
+  List<Receipt> _mapsToReceipts(List<Map<String, Object?>> maps) {
+    return maps.map((map) {
+      final json = Map<String, dynamic>.from(map);
+      json['items'] = jsonDecode(json['items_json']);
+      return Receipt.fromJson(json);
+    }).toList();
+  }
+
+  // ===========================================================================
+  // Inventory Management
+  // ===========================================================================
+
+  /// Initializes an inventory record for a menu item if it doesn't already exist.
+  Future<void> initInventoryForItem(
+    String menuItemId, {
+    int initialStock = 15,
+    int lowStockThreshold = 5,
+    bool trackStock = true,
+  }) async {
+    final db = await instance.database;
+    final existing = await db.query(
+      'inventory',
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+      limit: 1,
+    );
+
+    if (existing.isEmpty) {
+      final id = const Uuid().v4();
+      final nowIso = DateTime.now().toIso8601String();
+      await db.insert('inventory', {
+        'id': id,
+        'menuItemId': menuItemId,
+        'currentStock': initialStock,
+        'lowStockThreshold': lowStockThreshold,
+        'lastRestockedAt': initialStock > 0 ? nowIso : null,
+        'trackStock': trackStock ? 1 : 0,
+      });
+
+      if (initialStock > 0) {
+        await db.insert('stock_transactions', {
+          'id': const Uuid().v4(),
+          'inventoryId': id,
+          'menuItemId': menuItemId,
+          'type': 'restock',
+          'quantity': initialStock,
+          'previousStock': 0,
+          'newStock': initialStock,
+          'note': 'Initial stock',
+          'createdAt': nowIso,
+        });
+      }
+    }
+  }
+
+  /// Retrieves the inventory record for a specific menu item.
+  Future<Map<String, dynamic>?> getInventory(String menuItemId) async {
+    final db = await instance.database;
+    final maps = await db.query(
+      'inventory',
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+      limit: 1,
+    );
+    if (maps.isNotEmpty) {
+      return Map<String, dynamic>.from(maps.first);
+    }
+    return null;
+  }
+
+  /// Retrieves all inventory records.
+  Future<List<Map<String, dynamic>>> getAllInventory() async {
+    final db = await instance.database;
+    final results = await db.query('inventory', orderBy: 'menuItemId ASC');
+    return results.map((m) => Map<String, dynamic>.from(m)).toList();
+  }
+
+  /// Retrieves inventory records where currentStock <= lowStockThreshold AND trackStock = 1.
+  Future<List<Map<String, dynamic>>> getLowStockItems() async {
+    final db = await instance.database;
+    final results = await db.query(
+      'inventory',
+      where: 'currentStock <= lowStockThreshold AND trackStock = 1',
+      orderBy: 'currentStock ASC',
+    );
+    return results.map((m) => Map<String, dynamic>.from(m)).toList();
+  }
+
+  /// Updates stock level and creates an audit transaction log.
+  Future<void> updateStock(
+    String menuItemId,
+    int newStock,
+    String type,
+    String note,
+  ) async {
+    final db = await instance.database;
+    var inv = await getInventory(menuItemId);
+    if (inv == null) {
+      await initInventoryForItem(menuItemId);
+      inv = await getInventory(menuItemId);
+    }
+    if (inv == null) return;
+
+    final invId = inv['id'] as String;
+    final previousStock = (inv['currentStock'] as num?)?.toInt() ?? 0;
+    final quantityDelta = newStock - previousStock;
+    final nowIso = DateTime.now().toIso8601String();
+
+    final Map<String, dynamic> updateValues = {
+      'currentStock': newStock,
+    };
+    if (type == 'restock') {
+      updateValues['lastRestockedAt'] = nowIso;
+    }
+
+    await db.update(
+      'inventory',
+      updateValues,
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+    );
+
+    await db.insert('stock_transactions', {
+      'id': const Uuid().v4(),
+      'inventoryId': invId,
+      'menuItemId': menuItemId,
+      'type': type,
+      'quantity': quantityDelta,
+      'previousStock': previousStock,
+      'newStock': newStock,
+      'note': note,
+      'createdAt': nowIso,
+    });
+  }
+
+  /// Enables or disables inventory tracking for an item.
+  Future<void> setTrackStock(String menuItemId, bool track) async {
+    final db = await instance.database;
+    var inv = await getInventory(menuItemId);
+    if (inv == null) {
+      await initInventoryForItem(menuItemId, trackStock: track);
+      return;
+    }
+    await db.update(
+      'inventory',
+      {'trackStock': track ? 1 : 0},
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+    );
+  }
+
+  /// Sets the low stock threshold for an item.
+  Future<void> setLowStockThreshold(String menuItemId, int threshold) async {
+    final db = await instance.database;
+    var inv = await getInventory(menuItemId);
+    if (inv == null) {
+      await initInventoryForItem(menuItemId, lowStockThreshold: threshold);
+      return;
+    }
+    await db.update(
+      'inventory',
+      {'lowStockThreshold': threshold},
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+    );
+  }
+
+  /// Sets the global low stock threshold for all items across the store.
+  Future<void> setGlobalLowStockThreshold(int threshold) async {
+    final db = await instance.database;
+    await db.update(
+      'inventory',
+      {'lowStockThreshold': threshold},
+    );
+  }
+
+  /// Retrieves transaction history for an item, sorted newest first.
+  Future<List<Map<String, dynamic>>> getStockTransactions(
+    String menuItemId, {
+    int limit = 50,
+  }) async {
+    final db = await instance.database;
+    final results = await db.query(
+      'stock_transactions',
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+      orderBy: 'createdAt DESC',
+      limit: limit,
+    );
+    return results.map((m) => Map<String, dynamic>.from(m)).toList();
+  }
+
+  /// Batch deducts stock when an order is completed, only for tracked items.
+  Future<void> deductStockForSale(List<CartItem> items) async {
+    final db = await instance.database;
+    final nowIso = DateTime.now().toIso8601String();
+
+    for (final item in items) {
+      final menuItemId = item.menuItem.id;
+      final inv = await getInventory(menuItemId);
+      if (inv == null) continue;
+
+      final trackStock = inv['trackStock'] == 1;
+      if (!trackStock) continue;
+
+      final currentStock = (inv['currentStock'] as num?)?.toInt() ?? 0;
+      final qtyToDeduct = item.quantity;
+      final newStock = (currentStock - qtyToDeduct).clamp(0, 999999);
+      final actualDeducted = currentStock - newStock;
+      final invId = inv['id'] as String;
+
+      await db.update(
+        'inventory',
+        {'currentStock': newStock},
+        where: 'menuItemId = ?',
+        whereArgs: [menuItemId],
+      );
+
+      await db.insert('stock_transactions', {
+        'id': const Uuid().v4(),
+        'inventoryId': invId,
+        'menuItemId': menuItemId,
+        'type': 'sale',
+        'quantity': -actualDeducted,
+        'previousStock': currentStock,
+        'newStock': newStock,
+        'note': 'Order sale (${item.quantity} qty)',
+        'createdAt': nowIso,
+      });
+    }
+  }
+
+  /// Cleans up inventory data if a menu item is permanently removed.
+  Future<void> deleteInventoryForItem(String menuItemId) async {
+    final db = await instance.database;
+    await db.delete(
+      'stock_transactions',
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+    );
+    await db.delete(
+      'inventory',
+      where: 'menuItemId = ?',
+      whereArgs: [menuItemId],
+    );
+  }
+}
