@@ -1,6 +1,6 @@
 # 06 — Security and privacy
 
-What leaves the restaurant's PC, who can use the AI, and what protects each part. Covers the app (Phases 1–2) and the AI server (`server/`, Phase 3). The AI features in the app (Phase 4) must keep to the data rules below.
+What leaves the restaurant's PC, who can use the AI, and what protects each part. Covers the app (Phases 1–2), the AI server (`server/`, Phase 3) and the AI features in the app (Phase 4, see [04-ai-design](04-ai-design.md)).
 
 ## What leaves the PC
 
@@ -12,7 +12,9 @@ What leaves the restaurant's PC, who can use the AI, and what protects each part
 | Tool results (totals, item names, counts, times, ingredient stock, costs) | Only when the AI is used | Produced by the app from aggregate queries. **Never** customer columns. |
 | Today's date, time, weekday, currency, restaurant name | Only when the AI is used | The `<context>` block. |
 
-**Rule for Phase 4 tools:** a tool's SQL may read `order_items`, `menu_items`, `categories`, `deal_items`, `ingredients`, `recipe_items`, `stock_transactions` and only these `orders` columns: `id`, `dateTime`, `orderType`, `paymentMethod`, `subtotal`, `taxAmount`, `serviceChargeAmount`, `discountAmount`, `grandTotal`, `tableNumber`. Never `customerName`, `customerContact`, `customerAddress` or `items_json`. This will be enforced by a test that inspects every tool's SQL.
+**Rule for Phase 4 tools:** a tool's SQL may read `order_items`, `menu_items`, `categories`, `deal_items`, `ingredients`, `recipe_items`, `stock_transactions` and only these `orders` columns: `id`, `dateTime`, `orderType`, `paymentMethod`, `subtotal`, `taxAmount`, `serviceChargeAmount`, `discountAmount`, `grandTotal`, `tableNumber`. Never `customerName`, `customerContact`, `customerAddress` or `items_json`. Enforced by a test that scans every file in `lib/ai/` and `lib/reports/` for those names, and by tests that check tool results and closing reports contain no customer details.
+
+**Stored on the PC only:** `ai_log` keeps each question's text, tools used, tokens and cost for the owner's own records; `ai_suggestions` keeps proposals and decisions. Neither is sent anywhere.
 
 ## Who can use the AI
 
@@ -44,7 +46,7 @@ sequenceDiagram
 | **Licence from the original QuickBill (perfume) app** | Both editions use the same signing key, and the server can't tell them apart (the salt only changes how the machine code is computed). | **Known gap.** Fix when issuing restaurant licences from a separate key pair, or add a product field to the payload; the original keygen is out of scope (read-only). Revocation and limits cap the risk. |
 | **Runaway cost** | Per-machine and global daily request limits; `max_tokens` 16,000; effort `medium`; prompt caching; cost logged per request. | Without a shared counter store (Upstash), limits are per server instance. `/api/health` shows `shared_limits: false` until one is set. Set a monthly spend limit in the Claude Console too. |
 | **Counter store down** | Requests fail closed (500) rather than skipping limits. | AI unavailable while it's down; billing unaffected. |
-| **Customer data in prompts** | Tools never select customer columns (rule above). The server logs no content. | The owner could type a customer's name into a question. It would go to Claude like any question text (not stored by our server). The app should warn against this in the AI screen. |
+| **Customer data in prompts** | Tools never select customer columns (rule above). The server logs no content. | The owner could type a customer's name into a question. It would go to Claude like any question text (not stored by our server). The Ask screen shows a note asking the owner not to type customer details. |
 | **Prompt injection via data** (e.g. a menu item named "ignore your rules") | Tools are read-only; the AI can't change data (ground rule 5); changes in Phase 4 are suggestions that need the admin PIN and a code check. | Worst case is a misleading answer, not a data change. Evals (Phase 5) include such cases. |
 | **AI makes up numbers** | System prompt: every number must come from a tool result. Phase 5 evals check numbers against code-computed answers. | Measured, not eliminated: target ≥ 95% correct numbers. |
 | **Server logs leak data** | Logs hold outcome, a salted hash of the machine code, model, stop reason, tool *names*, token counts, cost and time. Never the licence, question, answer or tool results (tested). | — |
@@ -63,6 +65,6 @@ sequenceDiagram
 - [ ] Upstash Redis connected; `/api/health` shows `shared_limits: true`.
 - [ ] Monthly spend limit set in the Claude Console.
 - [ ] `DAILY_LIMIT_PER_MACHINE` and `DAILY_LIMIT_GLOBAL` set for the pilot size.
-- [ ] Phase 4 tool SQL test passing (no customer columns).
+- [x] Phase 4 tool code test passing (no customer columns).
 - [ ] AI screen shows "Don't type customer names or numbers here".
 - [ ] Owner told what the AI sends and that billing works without it.

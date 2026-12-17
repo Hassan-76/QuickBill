@@ -79,7 +79,7 @@ To back up the menu and sales, copy `quickbill.db`. These paths are separate fro
 | [02 — Scope](docs/02-scope.md) | What we're building and deliberately not building, by phase |
 | [03 — Architecture](docs/03-architecture.md) | System diagram, data model, checkout flow |
 | [ADRs](docs/adr/) | One record per important decision |
-| 04 — AI design | *(Phase 4)* System prompt, tools, guardrails, failure modes |
+| [04 — AI design](docs/04-ai-design.md) | System prompt, tools, guardrails, failure modes |
 | 05 — Evaluation | *(Phase 5)* Method, test data, metrics, results per run |
 | [06 — Security & privacy](docs/06-security-privacy.md) | What leaves the PC, threat model, protections |
 | [07 — Runbook](docs/07-runbook.md) | Install, licences, deployment, rollback, offline checklist |

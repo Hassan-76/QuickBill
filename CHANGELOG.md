@@ -4,6 +4,18 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Phase 4 — AI in the app
+
+- **Ask your restaurant** (new Ask tab, admin PIN): questions in English, Urdu or Roman Urdu. The app runs the agent loop and 15 tools on its own SQLite data; the server only relays to Claude. Errors never affect billing. Every run logged locally in `ai_log`. See [04-ai-design](docs/04-ai-design.md).
+- **Tools:** sales summary, top items, sales by hour/weekday/date, compare periods, fuzzy item search, item details, stock status, order mix, deal performance, ordered together (lift), prep forecast, menu analysis, reorder list.
+- **Suggestions:** the AI can propose a new deal or a price change; code checks it when filed and again at approval, and the owner approves with the admin PIN ([ADR-010](docs/adr/010-ai-proposes-owner-approves.md)).
+- **Often ordered with:** chips under the cart from plain pair counting, offline ([ADR-011](docs/adr/011-counter-suggestions-plain-code.md)).
+- **Daily closing report** in English, Roman Urdu and Urdu from History, with Copy and Share (WhatsApp). No customer details.
+- AI server address setting (https only, or localhost for testing).
+- Database v8: `ai_log`, `ai_suggestions`.
+- Fix: ingredient use per day is dated by the order's time.
+- Tests: 154 app tests (32 new AI tests and more), 29 server tests.
+
 ### Phase 3 — AI server
 
 - New `server/`: a TypeScript service for Vercel's free tier and the only holder of the Claude API key ([ADR-007](docs/adr/007-agent-loop-in-app-thin-server.md)). `POST /api/chat` checks the licence signature and expiry, a revocation list and per-machine and global daily limits (Upstash Redis or in-memory), validates the conversation, and calls Claude with the server's own system prompt and nine strict, read-only tool definitions. `GET /api/health` reports its setup.

@@ -216,10 +216,17 @@ void main() {
     expect(text, isNot(contains('03001234567')));
   });
 
-  test('tool code never reads customer columns or the saved item JSON', () {
-    final source = File('lib/ai/restaurant_tools.dart').readAsStringSync();
-    for (final forbidden in ['customerName', 'customerContact', 'customerAddress', 'items_json']) {
-      expect(source.contains(forbidden), isFalse, reason: 'restaurant_tools.dart mentions $forbidden');
+  test('AI and report code never reads customer columns or the saved item JSON', () {
+    final files = [
+      ...Directory('lib/ai').listSync().whereType<File>(),
+      ...Directory('lib/reports').listSync().whereType<File>(),
+    ].where((f) => f.path.endsWith('.dart')).toList();
+    expect(files.length, greaterThanOrEqualTo(5));
+    for (final f in files) {
+      final source = f.readAsStringSync();
+      for (final forbidden in ['customerName', 'customerContact', 'customerAddress', 'items_json']) {
+        expect(source.contains(forbidden), isFalse, reason: '${f.path} mentions $forbidden');
+      }
     }
   });
 
