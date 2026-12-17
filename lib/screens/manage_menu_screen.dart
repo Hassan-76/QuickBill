@@ -96,7 +96,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    isEditing ? 'Edit Fragrance' : 'Add New Fragrance',
+                    isEditing ? 'Edit Menu Item' : 'Add Menu Item',
                     style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
                   ),
                 ],
@@ -114,14 +114,14 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                         TextFormField(
                           controller: nameController,
                           decoration: const InputDecoration(
-                            labelText: 'Fragrance Name',
-                            hintText: 'e.g. Royal Oud (100ml)',
+                            labelText: 'Item Name',
+                            hintText: 'e.g. Chicken Biryani (Full)',
                             prefixIcon: Icon(Icons.auto_awesome_outlined),
                           ),
                           autofocus: !isEditing,
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
-                              return 'Please enter a fragrance name';
+                              return 'Please enter an item name';
                             }
                             return null;
                           },
@@ -254,7 +254,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                       Navigator.of(dialogCtx).pop(true);
                     }
                   },
-                  child: Text(isEditing ? 'Save Changes' : 'Add Fragrance'),
+                  child: Text(isEditing ? 'Save Changes' : 'Add Item'),
                 ),
               ],
             );
@@ -866,19 +866,19 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                   ),
                   const SizedBox(height: 28),
 
-                  // 3. Fragrances & Catalog Header
+                  // 3. Menu Header
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Fragrances & Catalog',
+                          Text('Menu Items',
                               style: GoogleFonts.outfit(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700)),
                           const SizedBox(height: 2),
-                          Text('Customize fragrances, prices, and categories',
+                          Text('Customize dishes, prices, and categories',
                               style: GoogleFonts.inter(
                                   fontSize: 13,
                                   color: cs.onSurfaceVariant)),
@@ -895,7 +895,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                       FilledButton.icon(
                         onPressed: () => _showProductDialog(),
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Add Fragrance'),
+                        label: const Text('Add Item'),
                       ),
                       const SizedBox(width: 8),
                       PopupMenuButton<String>(
@@ -1012,12 +1012,12 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                               color:
                                   cs.onSurfaceVariant.withValues(alpha: 0.4)),
                           const SizedBox(height: 16),
-                          Text('No fragrances in "$_selectedCategory"',
+                          Text('No items in "$_selectedCategory"',
                               style: GoogleFonts.outfit(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
-                          Text('Add items to this fragrance category or delete it.',
+                          Text('Add items to this category or delete it.',
                               style: GoogleFonts.inter(
                                   fontSize: 13,
                                   color: cs.onSurfaceVariant)),
@@ -1025,7 +1025,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                           FilledButton.icon(
                             onPressed: () => _showProductDialog(),
                             icon: const Icon(Icons.add),
-                            label: Text('Add Fragrance to $_selectedCategory'),
+                            label: Text('Add Item to $_selectedCategory'),
                           ),
                         ],
                       ),

@@ -5,12 +5,12 @@ import '../models/receipt.dart';
 
 /// Generates the plain-text receipt data for the QR code.
 /// This is the same data used on the in-app receipt screen.
-String generateReceiptQrData(Receipt receipt, String currencySymbol, {String restaurantName = 'QUICKBILL'}) {
+String generateReceiptQrData(Receipt receipt, String currencySymbol, {String restaurantName = 'QUICKBILL RESTAURANT'}) {
   final buffer = StringBuffer();
   final cleanName = restaurantName
       .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
       .trim();
-  buffer.writeln(cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL');
+  buffer.writeln(cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT');
   buffer.writeln('Receipt #: ${receipt.id}');
   buffer.writeln(
       'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime)}');
@@ -55,13 +55,13 @@ String generateReceiptQrData(Receipt receipt, String currencySymbol, {String res
 ///
 /// [paperWidthMm] should be 80 (standard) or 58 (narrow).
 /// Height is dynamic — sized to fit content, not a fixed page.
-Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String currencySymbol, {bool showQrCode = true, String restaurantName = 'QUICKBILL'}) async {
+Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String currencySymbol, {bool showQrCode = true, String restaurantName = 'QUICKBILL RESTAURANT'}) async {
   final pdf = pw.Document();
   final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime);
   final cleanName = restaurantName
       .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
       .trim();
-  final displayTitle = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL';
+  final displayTitle = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT';
   final qrData = generateReceiptQrData(receipt, currencySymbol, restaurantName: displayTitle);
 
   // Thermal paper dimensions
@@ -111,7 +111,7 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
       ),
       pw.SizedBox(height: 2),
       pw.Center(
-        child: pw.Text('Luxury Fragrances & Perfume Studio',
+        child: pw.Text('Restaurant & Cafe',
             style: monoSmall),
       ),
       pw.SizedBox(height: 6),
@@ -247,7 +247,7 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
       ],
 
       pw.Center(
-        child: pw.Text('Thank you for shopping with us!',
+        child: pw.Text('Thank you! Please visit again.',
             style: pw.TextStyle(
                 font: pw.Font.courier(),
                 fontSize: bodySize,

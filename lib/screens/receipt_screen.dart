@@ -96,7 +96,7 @@ class ReceiptScreen extends StatelessWidget {
                                 letterSpacing: 6,
                                 color: Colors.grey.shade600)),
                         const SizedBox(height: 6),
-                        Text('Luxury Fragrances & Perfume Studio',
+                        Text('Restaurant & Cafe',
                             style: GoogleFonts.inter(
                                 fontSize: 10, color: Colors.grey.shade500)),
                         const SizedBox(height: 16),
@@ -255,7 +255,7 @@ class ReceiptScreen extends StatelessWidget {
                         ],
                         _dashedDivider(),
                         const SizedBox(height: 8),
-                        Text('Thank you for shopping with us!',
+                        Text('Thank you! Please visit again.',
                             style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontStyle: FontStyle.italic,

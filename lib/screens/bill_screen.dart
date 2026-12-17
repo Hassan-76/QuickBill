@@ -9,7 +9,7 @@ import '../providers/receipt_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/database_helper.dart';
 import '../license_service.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 import 'receipt_screen.dart';
 
 class BillScreen extends StatefulWidget {
@@ -417,7 +417,7 @@ class _BillScreenState extends State<BillScreen> {
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      gradient: FragranceTheme.buttonGradient,
+                      gradient: RestaurantTheme.buttonGradient,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(

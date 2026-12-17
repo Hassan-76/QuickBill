@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/pin_service.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 
 class PinDialog extends StatefulWidget {
   final String title;
@@ -299,18 +299,18 @@ class _PinDialogState extends State<PinDialog> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isFilled
-                        ? FragranceTheme.roseGold
+                        ? RestaurantTheme.brand
                         : cs.surfaceContainerHighest.withValues(alpha: 0.5),
                     border: Border.all(
                       color: isFilled
-                          ? FragranceTheme.roseGoldLight
+                          ? RestaurantTheme.brandLight
                           : cs.outlineVariant.withValues(alpha: 0.6),
                       width: 1.2,
                     ),
                     boxShadow: isFilled
                         ? [
                             BoxShadow(
-                              color: FragranceTheme.roseGold.withValues(alpha: 0.5),
+                              color: RestaurantTheme.brand.withValues(alpha: 0.5),
                               blurRadius: 8,
                             ),
                           ]
@@ -390,7 +390,7 @@ class _PinDialogState extends State<PinDialog> {
                 decoration: BoxDecoration(
                   gradient: (_lockoutSeconds > 0 || _pin.length < 4)
                       ? null
-                      : FragranceTheme.buttonGradient,
+                      : RestaurantTheme.buttonGradient,
                   color: (_lockoutSeconds > 0 || _pin.length < 4)
                       ? cs.surfaceContainerHighest.withValues(alpha: 0.5)
                       : null,

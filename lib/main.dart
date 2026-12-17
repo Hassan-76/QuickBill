@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'providers/cart_provider.dart';
@@ -10,10 +12,15 @@ import 'screens/app_shell.dart';
 import 'activation_screen.dart';
 import 'license_service.dart';
 import 'services/database_helper.dart';
-import 'utils/fragrance_theme.dart';
+import 'utils/restaurant_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Fonts ship inside the app (assets/google_fonts). Never fetch them: the
+  // till must look and work the same with no internet.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  _registerFontLicenses();
 
   // Keep the orders database in the app-support folder, not the working dir.
   await DatabaseHelper.useAppSupportStorage();
@@ -42,8 +49,8 @@ class QuickBillApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Haute Parfumerie: Rose Gold & Velvet Noir
-    const seedColor = FragranceTheme.roseGold;
+    // Restaurant palette: chilli red & saffron (see utils/restaurant_theme.dart)
+    const seedColor = RestaurantTheme.brand;
 
     final settings = context.watch<SettingsProvider>();
 
@@ -56,10 +63,10 @@ class QuickBillApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: seedColor,
           brightness: Brightness.light,
-          surface: FragranceTheme.alabasterBg,
-          surfaceContainerLow: const Color(0xFFF4ECE9),
+          surface: RestaurantTheme.lightBg,
+          surfaceContainerLow: const Color(0xFFF6EEE4),
           surfaceContainer: Colors.white,
-          primary: const Color(0xFFB85942),
+          primary: RestaurantTheme.brandDark,
         ),
         textTheme: GoogleFonts.interTextTheme().copyWith(
           headlineLarge: GoogleFonts.outfit(fontWeight: FontWeight.w700),
@@ -78,7 +85,7 @@ class QuickBillApp extends StatelessWidget {
           titleTextStyle: GoogleFonts.outfit(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF261D1F)),
+              color: RestaurantTheme.ink),
         ),
         cardTheme: CardThemeData(
           elevation: 1,
@@ -109,9 +116,9 @@ class QuickBillApp extends StatelessWidget {
         navigationRailTheme: NavigationRailThemeData(
           labelType: NavigationRailLabelType.all,
           selectedLabelTextStyle: GoogleFonts.inter(
-              fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF261D1F)),
+              fontSize: 11, fontWeight: FontWeight.w600, color: RestaurantTheme.ink),
           unselectedLabelTextStyle: GoogleFonts.inter(
-              fontSize: 11, color: const Color(0x99261D1F)),
+              fontSize: 11, color: RestaurantTheme.ink.withValues(alpha: 0.6)),
         ),
         navigationBarTheme: NavigationBarThemeData(
           labelTextStyle: WidgetStatePropertyAll(
@@ -128,16 +135,16 @@ class QuickBillApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: seedColor,
           brightness: Brightness.dark,
-          surface: FragranceTheme.velvetBg,
-          surfaceContainerLowest: const Color(0xFF0F0D0E),
-          surfaceContainerLow: FragranceTheme.velvetCard,
-          surfaceContainer: FragranceTheme.velvetCardHigh,
-          surfaceContainerHigh: FragranceTheme.velvetCardHighest,
-          primary: FragranceTheme.roseGold,
-          primaryContainer: const Color(0xFF3E2725),
-          onPrimaryContainer: FragranceTheme.champagne,
-          outline: FragranceTheme.velvetBorder,
-          outlineVariant: FragranceTheme.velvetBorderSubtle,
+          surface: RestaurantTheme.darkBg,
+          surfaceContainerLowest: const Color(0xFF0E0C0B),
+          surfaceContainerLow: RestaurantTheme.darkCard,
+          surfaceContainer: RestaurantTheme.darkCardHigh,
+          surfaceContainerHigh: RestaurantTheme.darkCardHighest,
+          primary: RestaurantTheme.brand,
+          primaryContainer: const Color(0xFF4A2414),
+          onPrimaryContainer: RestaurantTheme.saffron,
+          outline: RestaurantTheme.darkBorder,
+          outlineVariant: RestaurantTheme.darkBorderSubtle,
         ),
         textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme).copyWith(
           headlineLarge: GoogleFonts.outfit(fontWeight: FontWeight.w700),
@@ -156,7 +163,7 @@ class QuickBillApp extends StatelessWidget {
           titleTextStyle: GoogleFonts.outfit(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: FragranceTheme.champagne),
+              color: RestaurantTheme.saffron),
         ),
         cardTheme: CardThemeData(
           elevation: 1,
@@ -219,4 +226,15 @@ class QuickBillApp extends StatelessWidget {
       },
     );
   }
+}
+
+/// Adds the bundled fonts' SIL Open Font Licences to Flutter's licence page.
+void _registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final family in const ['Inter', 'Outfit', 'RobotoMono']) {
+      final text =
+          await rootBundle.loadString('assets/google_fonts/OFL-$family.txt');
+      yield LicenseEntryWithLineBreaks([family], text);
+    }
+  });
 }

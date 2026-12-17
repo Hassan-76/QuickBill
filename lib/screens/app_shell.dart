@@ -12,7 +12,7 @@ import 'cart_screen.dart';
 import '../services/pin_service.dart';
 import '../widgets/pin_dialog.dart';
 import '../license_service.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.restaurantName});
@@ -28,7 +28,7 @@ class _AppShellState extends State<AppShell> {
   final LicenseService _licenseService = LicenseService();
 
   static const List<NavigationDestination> _destinations = [
-    NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'Fragrances'),
+    NavigationDestination(icon: Icon(Icons.restaurant_menu), label: 'Menu'),
     NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Checkout'),
     NavigationDestination(
         icon: Icon(Icons.inventory_2_outlined), label: 'Inventory'),
@@ -102,17 +102,17 @@ class _AppShellState extends State<AppShell> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        gradient: FragranceTheme.buttonGradient,
+                        gradient: RestaurantTheme.buttonGradient,
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: FragranceTheme.roseGold.withValues(alpha: 0.35),
+                            color: RestaurantTheme.brand.withValues(alpha: 0.35),
                             blurRadius: 10,
                             offset: const Offset(0, 3),
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.auto_awesome,
+                      child: const Icon(Icons.restaurant_menu,
                           color: Colors.white, size: 24),
                     ),
                     const SizedBox(height: 6),
@@ -141,8 +141,8 @@ class _AppShellState extends State<AppShell> {
               ),
               destinations: const [
                 NavigationRailDestination(
-                    icon: Icon(Icons.auto_awesome),
-                    label: Text('Fragrances')),
+                    icon: Icon(Icons.restaurant_menu),
+                    label: Text('Menu')),
                 NavigationRailDestination(
                     icon: Icon(Icons.point_of_sale),
                     label: Text('Checkout')),

@@ -184,7 +184,7 @@ class InventoryProvider with ChangeNotifier {
     await loadInventory();
   }
 
-  /// Sets the low stock warning threshold globally for all perfumes.
+  /// Sets the low stock warning threshold globally for all items.
   Future<void> setGlobalThreshold(int threshold) async {
     if (threshold <= 0) threshold = 1;
     _globalThreshold = threshold;

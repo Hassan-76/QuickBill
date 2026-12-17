@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/menu_provider.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 import '../widgets/menu_item_card.dart';
 
 class MenuScreen extends StatelessWidget {
@@ -77,7 +77,7 @@ class _MenuContentState extends State<_MenuContent> {
                         horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       gradient: selected
-                          ? FragranceTheme.buttonGradient
+                          ? RestaurantTheme.buttonGradient
                           : null,
                       color: selected
                           ? null
@@ -92,7 +92,7 @@ class _MenuContentState extends State<_MenuContent> {
                       boxShadow: selected
                           ? [
                               BoxShadow(
-                                color: FragranceTheme.roseGold
+                                color: RestaurantTheme.brand
                                     .withValues(alpha: 0.35),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
@@ -124,7 +124,7 @@ class _MenuContentState extends State<_MenuContent> {
                         Icon(Icons.auto_awesome_outlined,
                             size: 48, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
                         const SizedBox(height: 12),
-                        Text('No fragrances in this category yet',
+                        Text('No items in this category yet',
                             style: GoogleFonts.outfit(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,

@@ -7,7 +7,7 @@ import '../models/stock_transaction.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/menu_icons.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
@@ -141,7 +141,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Enter how many bottles you currently have on the shelf. This prevents marking it as "Out of Stock"!',
+                                'Enter how many units you have ready right now. This prevents marking it as "Out of Stock"!',
                                 style: GoogleFonts.inter(fontSize: 12),
                               ),
                             ),
@@ -157,7 +157,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           labelText: 'Initial In-Stock Quantity',
                           hintText: 'e.g. 10',
                           prefixIcon: Icon(Icons.inventory_2_outlined),
-                          helperText: 'Current bottle count in store',
+                          helperText: 'Current units in stock',
                         ),
                         onChanged: (_) => setDialogState(() {}),
                         validator: (val) {
@@ -176,7 +176,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         spacing: 8,
                         children: [5, 10, 20, 50].map((quickQty) {
                           return ActionChip(
-                            label: Text('$quickQty bottles',
+                            label: Text('$quickQty units',
                                 style: GoogleFonts.inter(fontSize: 12)),
                             onPressed: () {
                               setDialogState(() {
@@ -326,7 +326,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Restock Fragrance',
+                  Text('Restock Item',
                       style: GoogleFonts.outfit(
                           fontSize: 18, fontWeight: FontWeight.w700)),
                   Text(item.itemName,
@@ -654,7 +654,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Reason for Adjustment',
                           hintText:
-                              'e.g. Audit correction, bottle damaged, low stock test',
+                              'e.g. Audit correction, spoiled, low stock test',
                           prefixIcon: Icon(Icons.edit_note),
                         ),
                         validator: (val) {
@@ -718,7 +718,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Dialog: Edit Global Low Stock Alert Threshold for All Perfumes
+  // Dialog: Edit Global Low Stock Alert Threshold for All Items
   // ---------------------------------------------------------------------------
   Future<void> _showGlobalThresholdDialog(
       BuildContext context, InventoryProvider provider) async {
@@ -756,7 +756,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       Text('Universal Low Stock Alert',
                           style: GoogleFonts.outfit(
                               fontSize: 18, fontWeight: FontWeight.w700)),
-                      Text('Same threshold applied to all fragrances',
+                      Text('Same threshold applied to all items',
                           style: GoogleFonts.inter(
                               fontSize: 12, color: cs.onSurfaceVariant)),
                     ],
@@ -773,7 +773,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'When any perfume’s bottle count drops to or below this threshold (≤), it will automatically be flagged with a Low Stock alert across the app.',
+                      'When any item’s stock count drops to or below this threshold (≤), it will automatically be flagged with a Low Stock alert across the app.',
                       style: GoogleFonts.inter(
                           fontSize: 13, color: cs.onSurfaceVariant),
                     ),
@@ -852,7 +852,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Universal low stock alert threshold updated to ≤ $result units for all perfumes'),
+                'Universal low stock alert threshold updated to ≤ $result units for all items'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1189,7 +1189,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               // Tracking Toggle Tile
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Track Stock for this Fragrance',
+                title: Text('Track Stock for this Item',
                     style: GoogleFonts.inter(
                         fontSize: 14, fontWeight: FontWeight.w600)),
                 subtitle: Text(
@@ -1294,7 +1294,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          gradient: FragranceTheme.outOfStockGradient,
+          gradient: RestaurantTheme.outOfStockGradient,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
               color: const Color(0xFFEF5350).withValues(alpha: 0.5), width: 1),
@@ -1318,7 +1318,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          gradient: FragranceTheme.lowStockGradient,
+          gradient: RestaurantTheme.lowStockGradient,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
               color: const Color(0xFFFFB74D).withValues(alpha: 0.5), width: 1),
@@ -1342,7 +1342,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        gradient: FragranceTheme.inStockGradient,
+        gradient: RestaurantTheme.inStockGradient,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
             color: const Color(0xFF66BB6A).withValues(alpha: 0.4), width: 1),
@@ -1431,10 +1431,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
       ColorScheme cs, InventoryProvider invProvider, bool isWide) {
     return Container(
       decoration: BoxDecoration(
-        gradient: FragranceTheme.velvetCardGradient,
+        gradient: RestaurantTheme.darkCardGradient,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: FragranceTheme.roseGold.withValues(alpha: 0.35),
+          color: RestaurantTheme.brand.withValues(alpha: 0.35),
           width: 1.2,
         ),
         boxShadow: [
@@ -1453,11 +1453,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      gradient: FragranceTheme.roseGoldGradient,
+                      gradient: RestaurantTheme.brandGradient,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: FragranceTheme.roseGold.withValues(alpha: 0.3),
+                          color: RestaurantTheme.brand.withValues(alpha: 0.3),
                           blurRadius: 8,
                         ),
                       ],
@@ -1476,17 +1476,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               style: GoogleFonts.outfit(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: FragranceTheme.champagne),
+                                  color: RestaurantTheme.saffron),
                             ),
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: FragranceTheme.roseGold.withValues(alpha: 0.18),
+                                color: RestaurantTheme.brand.withValues(alpha: 0.18),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: FragranceTheme.roseGold.withValues(alpha: 0.35),
+                                  color: RestaurantTheme.brand.withValues(alpha: 0.35),
                                 ),
                               ),
                               child: Text(
@@ -1494,7 +1494,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: FragranceTheme.roseGoldLight,
+                                  color: RestaurantTheme.brandLight,
                                 ),
                               ),
                             ),
@@ -1502,7 +1502,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Perfumes with stock at or below this count (≤ threshold) trigger Low Stock warnings across the catalog.',
+                          'Items with stock at or below this count (≤ threshold) trigger Low Stock warnings across the catalog.',
                           style: GoogleFonts.inter(
                               fontSize: 12, color: cs.onSurfaceVariant),
                         ),
@@ -1514,23 +1514,23 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(
-                      color: FragranceTheme.roseGold.withValues(alpha: 0.12),
+                      color: RestaurantTheme.brand.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: FragranceTheme.roseGold.withValues(alpha: 0.4)),
+                          color: RestaurantTheme.brand.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.warning_amber_rounded,
-                            size: 18, color: FragranceTheme.roseGoldLight),
+                            size: 18, color: RestaurantTheme.brandLight),
                         const SizedBox(width: 8),
                         Text(
-                          '≤ ${invProvider.globalThreshold} bottles',
+                          '≤ ${invProvider.globalThreshold} units',
                           style: GoogleFonts.outfit(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: FragranceTheme.champagne,
+                            color: RestaurantTheme.saffron,
                           ),
                         ),
                       ],
@@ -1539,11 +1539,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   const SizedBox(width: 14),
                   Container(
                     decoration: BoxDecoration(
-                      gradient: FragranceTheme.buttonGradient,
+                      gradient: RestaurantTheme.buttonGradient,
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: [
                         BoxShadow(
-                          color: FragranceTheme.roseGold.withValues(alpha: 0.25),
+                          color: RestaurantTheme.brand.withValues(alpha: 0.25),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -1576,7 +1576,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          gradient: FragranceTheme.roseGoldGradient,
+                          gradient: RestaurantTheme.brandGradient,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(Icons.tune, color: Colors.white, size: 18),
@@ -1591,10 +1591,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               style: GoogleFonts.outfit(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: FragranceTheme.champagne),
+                                  color: RestaurantTheme.saffron),
                             ),
                             Text(
-                              'Universal limit for all perfumes',
+                              'Universal limit for all items',
                               style: GoogleFonts.inter(
                                   fontSize: 11, color: cs.onSurfaceVariant),
                             ),
@@ -1611,23 +1611,23 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 9),
                           decoration: BoxDecoration(
-                            color: FragranceTheme.roseGold.withValues(alpha: 0.12),
+                            color: RestaurantTheme.brand.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: FragranceTheme.roseGold.withValues(alpha: 0.35)),
+                                color: RestaurantTheme.brand.withValues(alpha: 0.35)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(Icons.warning_amber_rounded,
-                                  size: 16, color: FragranceTheme.roseGoldLight),
+                                  size: 16, color: RestaurantTheme.brandLight),
                               const SizedBox(width: 6),
                               Text(
-                                '≤ ${invProvider.globalThreshold} bottles',
+                                '≤ ${invProvider.globalThreshold} units',
                                 style: GoogleFonts.outfit(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: FragranceTheme.champagne,
+                                  color: RestaurantTheme.saffron,
                                 ),
                               ),
                             ],
@@ -1637,7 +1637,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       const SizedBox(width: 10),
                       Container(
                         decoration: BoxDecoration(
-                          gradient: FragranceTheme.buttonGradient,
+                          gradient: RestaurantTheme.buttonGradient,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: ElevatedButton.icon(
@@ -1678,7 +1678,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }) {
     final cards = [
       _buildMetricCard(
-        title: 'Total Fragrances',
+        title: 'Total Items',
         count: totalProducts,
         icon: Icons.inventory_2_outlined,
         color: cs.primary,
@@ -1759,12 +1759,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        gradient: FragranceTheme.velvetCardGradient,
+        gradient: RestaurantTheme.darkCardGradient,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isAlert
               ? color.withValues(alpha: 0.5)
-              : FragranceTheme.velvetBorder,
+              : RestaurantTheme.darkBorder,
           width: 1,
         ),
         boxShadow: [
@@ -1813,7 +1813,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         style: GoogleFonts.outfit(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: isAlert ? color : FragranceTheme.champagne,
+                          color: isAlert ? color : RestaurantTheme.saffron,
                         ),
                       ),
                     ],
@@ -1845,7 +1845,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
-                        hintText: 'Search fragrances by name or category...',
+                        hintText: 'Search items by name or category...',
                         prefixIcon: const Icon(Icons.search, size: 20),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
@@ -1870,7 +1870,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'Search fragrances...',
+                      hintText: 'Search items...',
                       prefixIcon: const Icon(Icons.search, size: 20),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
@@ -2014,7 +2014,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               children: [
                 Expanded(
                   flex: 4,
-                  child: Text('FRAGRANCE',
+                  child: Text('ITEM',
                       style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -2081,7 +2081,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 child: Row(
                   children: [
-                    // Fragrance Name & Icon
+                    // Item Name & Icon
                     Expanded(
                       flex: 4,
                       child: Row(

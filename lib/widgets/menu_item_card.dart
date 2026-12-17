@@ -5,7 +5,7 @@ import '../models/menu_item.dart';
 import '../providers/cart_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 import '../utils/menu_icons.dart';
 
 class MenuItemCard extends StatefulWidget {
@@ -160,7 +160,7 @@ class _MenuItemCardState extends State<MenuItemCard>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          gradient: FragranceTheme.outOfStockGradient,
+          gradient: RestaurantTheme.outOfStockGradient,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
               color: Colors.red.withValues(alpha: 0.4), width: 0.8),
@@ -179,7 +179,7 @@ class _MenuItemCardState extends State<MenuItemCard>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          gradient: FragranceTheme.lowStockGradient,
+          gradient: RestaurantTheme.lowStockGradient,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
               color: Colors.amber.withValues(alpha: 0.45), width: 0.8),
@@ -245,7 +245,7 @@ class _MenuItemCardState extends State<MenuItemCard>
       buttonIcon = Icons.add;
       buttonBg = Colors.transparent;
       buttonFg = Colors.white;
-      buttonGradient = FragranceTheme.buttonGradient;
+      buttonGradient = RestaurantTheme.buttonGradient;
     }
 
     if (widget.gridMode) {

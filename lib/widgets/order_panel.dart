@@ -5,7 +5,7 @@ import '../providers/cart_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
-import '../utils/fragrance_theme.dart';
+import '../utils/restaurant_theme.dart';
 
 class OrderPanel extends StatefulWidget {
   final VoidCallback onProceedToCheckout;
@@ -68,7 +68,7 @@ class _OrderPanelState extends State<OrderPanel> {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        gradient: FragranceTheme.buttonGradient,
+                        gradient: RestaurantTheme.buttonGradient,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(Icons.receipt_long,
@@ -200,7 +200,7 @@ class _OrderPanelState extends State<OrderPanel> {
                       decoration: cart.items.isEmpty
                           ? null
                           : BoxDecoration(
-                              gradient: FragranceTheme.buttonGradient,
+                              gradient: RestaurantTheme.buttonGradient,
                               borderRadius: BorderRadius.circular(12),
                               boxShadow: [
                                 BoxShadow(

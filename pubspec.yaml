@@ -1,5 +1,5 @@
 name: quickbill
-description: "A new Flutter project."
+description: "QuickBill Restaurant: offline point-of-sale for restaurants and cafes, with an optional AI assistant."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -73,6 +73,11 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Fonts are bundled so the app never downloads them (billing must work
+  # offline). google_fonts finds these by file name. Licences: OFL-*.txt.
+  assets:
+    - assets/google_fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
