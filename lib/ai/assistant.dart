@@ -229,7 +229,8 @@ class Assistant {
     } catch (e) {
       _rollback(turnStart);
       return _fail(q, started, 'unreachable',
-          "Couldn't reach the AI server. Check the internet connection. Billing works normally without it.",
+          "Couldn't reach the AI server at ${client.baseUrl}. Check the server address and the internet "
+          'connection. Billing works normally without it.',
           tools: used, steps: steps, cost: cost, tokens: tokens, model: model);
     }
   }

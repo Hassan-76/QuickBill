@@ -141,6 +141,7 @@ void main() {
     final r = await a.ask('q');
     expect(r.errorCode, 'unreachable');
     expect(r.text, contains('Billing works normally'));
+    expect(r.text, contains('https://ai.test'), reason: 'names the address it tried');
   });
 
   test('every run is logged on this PC with tools, tokens and cost', () async {
