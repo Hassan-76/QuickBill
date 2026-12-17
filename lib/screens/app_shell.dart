@@ -126,8 +126,15 @@ class _AppShellState extends State<AppShell> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        gradient: RestaurantTheme.buttonGradient,
+                        gradient: RestaurantTheme.brandGradient,
                         borderRadius: BorderRadius.circular(13),
+                        boxShadow: [
+                          BoxShadow(
+                            color: RestaurantTheme.brand.withValues(alpha: 0.5),
+                            blurRadius: 18,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: const Icon(Icons.restaurant,
                           color: Colors.white, size: 22),
@@ -154,9 +161,20 @@ class _AppShellState extends State<AppShell> {
 
             VerticalDivider(thickness: 1, width: 1, color: cs.outlineVariant),
 
-            // Main content
+            // Main content, with a soft warm glow from the top-left corner.
             Expanded(
-              child: Column(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-1.0, -1.1),
+                    radius: 1.3,
+                    colors: [
+                      RestaurantTheme.brand.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.13 : 0.07),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+                child: Column(
                 children: [
                   // Top bar: screen title, restaurant, date and time
                   Container(
@@ -191,6 +209,7 @@ class _AppShellState extends State<AppShell> {
                   ),
                   Expanded(child: _body()),
                 ],
+              ),
               ),
             ),
 

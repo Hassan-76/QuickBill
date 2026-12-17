@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/menu_provider.dart';
 import '../widgets/menu_item_card.dart';
+import '../utils/menu_icons.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
@@ -143,10 +144,10 @@ class _MenuContentState extends State<_MenuContent> {
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 210,
-                      mainAxisExtent: 168,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
+                      maxCrossAxisExtent: 220,
+                      mainAxisExtent: 190,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
                     ),
                     itemCount: items.length,
                     itemBuilder: (context, index) {
@@ -204,40 +205,61 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final fg = selected ? cs.onPrimary : cs.onSurface;
-    return Material(
-      color: selected ? cs.primary : cs.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
+    final hue = categoryColor(label);
+    const onHue = Color(0xFF1A1208);
+    final fg = selected ? onHue : cs.onSurface;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: BorderSide(color: selected ? hue : cs.outlineVariant),
+    );
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: selected ? cs.primary : cs.outlineVariant),
+        boxShadow: [
+          if (selected)
+            BoxShadow(color: hue.withValues(alpha: 0.35), blurRadius: 14, spreadRadius: -2),
+        ],
       ),
-      child: InkWell(
-        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label,
-                  style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: fg)),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text('$count',
+      child: Material(
+        color: selected ? hue : cs.surfaceContainerLow,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!selected) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(color: hue, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Text(label,
                     style: GoogleFonts.inter(
-                        fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
-              ),
-            ],
+                        fontSize: 13,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: fg)),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? Colors.black.withValues(alpha: 0.14)
+                        : cs.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('$count',
+                      style: GoogleFonts.inter(
+                          fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+                ),
+              ],
+            ),
           ),
         ),
       ),

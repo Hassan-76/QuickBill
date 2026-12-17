@@ -181,108 +181,186 @@ class _MenuItemCardState extends State<MenuItemCard>
             isOutOfStock: isOutOfStock,
             currentStock: currentStock,
           );
-      final radius = BorderRadius.circular(RestaurantTheme.radius);
+      final hue = categoryColor(widget.item.category);
+      final icon = getMenuItemIcon(widget.item.name, widget.item.category);
+      final radius = BorderRadius.circular(18);
+      const onHue = Color(0xFF1A1208);
+      final price = widget.item.price == widget.item.price.roundToDouble()
+          ? widget.item.price.toStringAsFixed(0)
+          : widget.item.price.toStringAsFixed(2);
       return ScaleTransition(
         scale: _scaleAnimation,
-        child: Material(
-          color: cs.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          decoration: BoxDecoration(
             borderRadius: radius,
-            side: BorderSide(
-              color: inOrder > 0 ? cs.primary : cs.outlineVariant,
-              width: inOrder > 0 ? 1.5 : 1,
-            ),
+            boxShadow: [
+              if (inOrder > 0)
+                BoxShadow(
+                  color: hue.withValues(alpha: 0.35),
+                  blurRadius: 18,
+                  spreadRadius: -2,
+                ),
+            ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: add,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
+          child: Material(
+            color: cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(
+                color: inOrder > 0 ? hue : cs.outlineVariant,
+                width: inOrder > 0 ? 1.6 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: add,
+              hoverColor: hue.withValues(alpha: 0.06),
+              splashColor: hue.withValues(alpha: 0.18),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          getMenuItemIcon(widget.item.name, widget.item.category),
-                          size: 22,
-                          color: cs.onPrimaryContainer,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (inOrder > 0)
-                        Container(
-                          key: Key('inOrder_${widget.item.id}'),
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: cs.primary,
-                            borderRadius: BorderRadius.circular(20),
+                  // Tinted "art" band: category colour, big faint icon.
+                  SizedBox(
+                    height: 84,
+                    child: Stack(
+                      clipBehavior: Clip.hardEdge,
+                      children: [
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  hue.withValues(alpha: 0.30),
+                                  hue.withValues(alpha: 0.05),
+                                ],
+                              ),
+                            ),
                           ),
-                          child: Text('×$inOrder',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onPrimary)),
-                        )
-                      else if (isOutOfStock || isLowStock)
-                        _buildStockBadge(isTracked, isOutOfStock, isLowStock, currentStock),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: Text(
-                      widget.item.name,
-                      style: GoogleFonts.outfit(
-                          fontSize: 15, fontWeight: FontWeight.w600, height: 1.2),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                        ),
+                        Positioned(
+                          right: -14,
+                          bottom: -22,
+                          child: Icon(icon,
+                              size: 96, color: hue.withValues(alpha: 0.14)),
+                        ),
+                        Positioned(
+                          left: 14,
+                          top: 14,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: hue,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: hue.withValues(alpha: 0.45),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Icon(icon, size: 24, color: onHue),
+                          ),
+                        ),
+                        Positioned(
+                          right: 10,
+                          top: 10,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            transitionBuilder: (c, a) =>
+                                ScaleTransition(scale: a, child: c),
+                            child: inOrder > 0
+                                ? Container(
+                                    key: Key('inOrder_${widget.item.id}_$inOrder'),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 9, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: cs.surface,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: hue),
+                                    ),
+                                    child: Text('×$inOrder',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: hue)),
+                                  )
+                                : (isOutOfStock || isLowStock)
+                                    ? _buildStockBadge(isTracked, isOutOfStock,
+                                        isLowStock, currentStock)
+                                    : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (inOrder > 0 && (isOutOfStock || isLowStock)) ...[
-                    _buildStockBadge(isTracked, isOutOfStock, isLowStock, currentStock),
-                    const SizedBox(height: 6),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '$currencySymbol${widget.item.price == widget.item.price.roundToDouble() ? widget.item.price.toStringAsFixed(0) : widget.item.price.toStringAsFixed(2)}',
-                            maxLines: 1,
-                            style: GoogleFonts.outfit(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: cs.primary,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.item.name,
+                              style: GoogleFonts.outfit(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.2),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        ),
-                      ),
-                      Tooltip(
-                        message: buttonText,
-                        child: Material(
-                          color: cs.primary,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: add,
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(buttonIcon, size: 18, color: cs.onPrimary),
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(
+                                          text: currencySymbol,
+                                          style: GoogleFonts.inter(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: cs.onSurfaceVariant)),
+                                      TextSpan(
+                                          text: price,
+                                          style: GoogleFonts.outfit(
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w800,
+                                              color: cs.onSurface)),
+                                    ]),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ),
+                              Tooltip(
+                                message: buttonText,
+                                child: Material(
+                                  color: hue,
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: add,
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(7),
+                                      child: Icon(buttonIcon,
+                                          size: 18, color: onHue),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),

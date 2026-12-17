@@ -6,6 +6,7 @@ import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
 import '../widgets/order_type_selector.dart';
 import 'pairing_suggestions.dart';
+import '../utils/restaurant_theme.dart';
 
 class OrderPanel extends StatefulWidget {
   final VoidCallback onProceedToCheckout;
@@ -176,18 +177,51 @@ class _OrderPanelState extends State<OrderPanel> {
                     ),
                     if (widget.showCheckoutButton) ...[
                     const SizedBox(height: 14),
-                    SizedBox(
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
                       width: double.infinity,
-                      height: 50,
-                      child: FilledButton.icon(
-                        // Stock never blocks a sale (ADR-002). The bill screen
-                        // shows any low-stock warning when the order is placed.
-                        onPressed: cart.items.isEmpty ? null : widget.onProceedToCheckout,
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                        iconAlignment: IconAlignment.end,
-                        label: Text('Proceed to Checkout',
-                            style: GoogleFonts.outfit(
-                                fontSize: 16, fontWeight: FontWeight.w700)),
+                      height: 54,
+                      decoration: BoxDecoration(
+                        gradient: cart.items.isEmpty ? null : RestaurantTheme.brandGradient,
+                        color: cart.items.isEmpty ? cs.surfaceContainerHigh : null,
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          if (cart.items.isNotEmpty)
+                            BoxShadow(
+                              color: RestaurantTheme.brand.withValues(alpha: 0.45),
+                              blurRadius: 20,
+                              spreadRadius: -4,
+                              offset: const Offset(0, 6),
+                            ),
+                        ],
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          // Stock never blocks a sale (ADR-002). The bill screen
+                          // shows any low-stock warning when the order is placed.
+                          onTap: cart.items.isEmpty ? null : widget.onProceedToCheckout,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Row(
+                              children: [
+                                Text('Proceed to Checkout',
+                                    style: GoogleFonts.outfit(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: cart.items.isEmpty
+                                            ? cs.onSurfaceVariant
+                                            : Colors.white)),
+                                const Spacer(),
+                                Icon(Icons.arrow_forward_rounded,
+                                    color: cart.items.isEmpty
+                                        ? cs.onSurfaceVariant
+                                        : Colors.white),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     ],

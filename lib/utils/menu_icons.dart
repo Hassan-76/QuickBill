@@ -51,3 +51,26 @@ IconData getMenuItemIcon(String name, String category) {
       return Icons.restaurant;
   }
 }
+
+/// An accent colour per category, so the counter can tell sections apart at
+/// a glance. Known categories get a food-like hue; anything else gets a
+/// stable colour picked from its name.
+Color categoryColor(String category) {
+  final c = category.trim().toLowerCase();
+  bool has(List<String> words) => words.any(c.contains);
+  if (has(['burger'])) return const Color(0xFFFFB13B); // toasted bun
+  if (has(['biryani', 'rice', 'pulao'])) return const Color(0xFFFFD166); // saffron
+  if (has(['karahi', 'bbq', 'grill', 'tikka'])) return const Color(0xFFFF5D47); // coal red
+  if (has(['roll', 'side', 'snack'])) return const Color(0xFF5BD69A); // mint chutney
+  if (has(['drink', 'beverage', 'shake', 'juice'])) return const Color(0xFF4CC9F0); // ice
+  if (has(['deal', 'combo'])) return const Color(0xFFC18CFF); // offer purple
+  if (has(['dessert', 'sweet'])) return const Color(0xFFFF8FC7); // rose
+  const others = [
+    Color(0xFFFF9F68),
+    Color(0xFF7BDFF2),
+    Color(0xFFB8E986),
+    Color(0xFFF7A1C4),
+    Color(0xFFA0A7FF),
+  ];
+  return others[c.codeUnits.fold<int>(0, (a, b) => a + b) % others.length];
+}
