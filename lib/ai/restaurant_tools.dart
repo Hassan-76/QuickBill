@@ -3,6 +3,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/menu_item.dart';
 import '../services/database_helper.dart';
 import '../services/kitchen_repository.dart';
+import 'pairings.dart';
+import 'suggestions.dart';
 
 /// A tool input the model got wrong (bad date, unknown item...). Sent back
 /// as an error tool_result so the model can correct itself.
@@ -39,6 +41,12 @@ class RestaurantTools {
     'stock_status',
     'order_mix',
     'deal_performance',
+    'ordered_together',
+    'prep_forecast',
+    'menu_analysis',
+    'reorder_list',
+    'propose_deal',
+    'propose_price_change',
   ];
 
   Future<Database> get _db => DatabaseHelper.instance.database;
@@ -74,6 +82,18 @@ class RestaurantTools {
         return orderMix(_range(input));
       case 'deal_performance':
         return dealPerformance(_range(input));
+      case 'ordered_together':
+        return orderedTogether(_range(input), limit: ((input['limit'] as num?)?.toInt() ?? 10).clamp(1, 20));
+      case 'prep_forecast':
+        return prepForecast(_date(input, 'date'));
+      case 'menu_analysis':
+        return menuAnalysis(_range(input));
+      case 'reorder_list':
+        return reorderList(((input['days_to_cover'] as num?)?.toInt() ?? 3).clamp(1, 14));
+      case 'propose_deal':
+        return proposeDeal(input);
+      case 'propose_price_change':
+        return proposePriceChange(input);
       default:
         throw ToolInputError('Unknown tool $name');
     }
@@ -378,21 +398,12 @@ class RestaurantTools {
   }
 
   Future<Map<String, Object?>> stockStatus({required bool onlyLow}) async {
-    final db = await _db;
     final today = _now();
-    final since = DateTime(today.year, today.month, today.day - 13).toIso8601String();
-    final use = {
-      for (final r in await db.rawQuery('''
-        SELECT inventoryId AS id, -SUM(quantity) AS used FROM stock_transactions
-        WHERE item_kind = 'ingredient' AND type = 'sale' AND createdAt >= ?
-        GROUP BY inventoryId
-      ''', [since]))
-        r['id'] as String: _num(r['used']),
-    };
+    final use = await _dailyUse();
     final list = <Map<String, Object?>>[];
     for (final i in await KitchenRepository.ingredients()) {
       if (onlyLow && !i.isLow) continue;
-      final perDay = (use[i.id] ?? 0) / 14;
+      final perDay = use[i.id] ?? 0;
       list.add({
         'ingredient': i.name,
         'stock': _round(i.currentStock, 3),
@@ -485,6 +496,308 @@ class RestaurantTools {
     out.sort((a, b) => (b['sold'] as int).compareTo(a['sold'] as int));
     return {'period': r.label, 'deals': out};
   }
+
+  /// Average daily use of each ingredient over the last 14 days (sales only).
+  Future<Map<String, double>> _dailyUse() async {
+    final db = await _db;
+    final today = _now();
+    final since = DateTime(today.year, today.month, today.day - 13).toIso8601String();
+    final until = DateTime(today.year, today.month, today.day + 1).toIso8601String();
+    // Dated by the order's own time where known (the ledger row's time is
+    // when it was written, which differs for back-dated or imported orders).
+    return {
+      for (final r in await db.rawQuery('''
+        SELECT st.inventoryId AS id, -SUM(st.quantity) AS used
+        FROM stock_transactions st LEFT JOIN orders o ON o.id = st.order_id
+        WHERE st.item_kind = 'ingredient' AND st.type = 'sale'
+          AND COALESCE(o.dateTime, st.createdAt) >= ?
+          AND COALESCE(o.dateTime, st.createdAt) < ?
+        GROUP BY st.inventoryId
+      ''', [since, until]))
+        r['id'] as String: _num(r['used']) / 14,
+    };
+  }
+
+  Future<Map<String, Object?>> orderedTogether(DateRange r, {int limit = 10}) async {
+    final model = await PairingModel.loadBetween(r.args[0] as String, r.args[1] as String);
+    final db = await _db;
+    final menu = {for (final m in (await db.query('menu_items')).map(MenuItem.fromRow)) m.id: m};
+    final deals = await KitchenRepository.allDeals();
+    final activeDeals = deals.entries.where((e) => menu[e.key] != null);
+    bool inADeal(String a, String b) => activeDeals.any((e) {
+          final ids = e.value.map((c) => c.menuItemId).toSet();
+          return ids.contains(a) && ids.contains(b);
+        });
+    final costs = await KitchenRepository.effectiveCosts();
+    final pairs = [
+      for (final p in model.topPairs(limit: limit))
+        {
+          'first': {'item_id': p.a, 'name': menu[p.a]?.name ?? p.a, 'price': menu[p.a]?.price, 'cost': costs[p.a] == null ? null : _money(costs[p.a]!)},
+          'second': {'item_id': p.b, 'name': menu[p.b]?.name ?? p.b, 'price': menu[p.b]?.price, 'cost': costs[p.b] == null ? null : _money(costs[p.b]!)},
+          'orders_with_both': p.together,
+          'pct_of_first_orders_with_second': _pct(p.confidenceAtoB),
+          'pct_of_second_orders_with_first': _pct(p.confidenceBtoA),
+          'lift': _round(p.lift, 2),
+          'already_in_a_deal': inADeal(p.a, p.b),
+        },
+    ];
+    return {
+      'period': r.label,
+      'orders_in_period': model.totalOrders,
+      'pairs': pairs,
+      'rules': 'Pairs seen together in at least ${PairingModel.minTogether} orders with lift of at least ${PairingModel.minLift}.',
+      if (pairs.isEmpty) 'note': 'Not enough orders in this period to find reliable pairs.',
+    };
+  }
+
+  /// Dish quantities per day for the given days: direct sales plus deal
+  /// contents (using today's deal contents).
+  Future<Map<String, Map<String, int>>> _dishQtyByDay(List<DateTime> days) async {
+    final db = await _db;
+    final deals = await KitchenRepository.allDeals();
+    final out = <String, Map<String, int>>{};
+    for (final d in days) {
+      final r = DateRange(d, d);
+      final rows = await db.rawQuery('''
+        SELECT oi.menu_item_id AS id, SUM(oi.quantity) AS q
+        FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE o.dateTime >= ? AND o.dateTime < ? GROUP BY oi.menu_item_id
+      ''', r.args);
+      final day = <String, int>{};
+      for (final x in rows) {
+        final id = x['id'] as String;
+        final q = _int(x['q']);
+        final parts = deals[id];
+        if (parts != null && parts.isNotEmpty) {
+          for (final p in parts) {
+            day[p.menuItemId] = (day[p.menuItemId] ?? 0) + q * p.quantity;
+          }
+        } else {
+          day[id] = (day[id] ?? 0) + q;
+        }
+      }
+      out[r.label] = day;
+    }
+    return out;
+  }
+
+  Future<Map<String, Object?>> prepForecast(DateTime date) async {
+    final db = await _db;
+    final past = [for (var w = 1; w <= 4; w++) DateTime(date.year, date.month, date.day - 7 * w)];
+    final byDay = await _dishQtyByDay(past);
+    final openDays = <String>[];
+    for (final d in past) {
+      final r = DateRange(d, d);
+      final n = _int((await db.rawQuery('SELECT COUNT(*) AS n FROM orders WHERE dateTime >= ? AND dateTime < ?', r.args)).first['n']);
+      if (n > 0) openDays.add(r.label);
+    }
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    if (openDays.isEmpty) {
+      return {
+        'date': DateRange(date, date).label,
+        'weekday': days[date.weekday - 1],
+        'weeks_used': 0,
+        'dishes': const [],
+        'note': 'No sales on this weekday in the last 4 weeks, so there is nothing to base a forecast on.',
+      };
+    }
+    final menu = {for (final m in (await db.query('menu_items', where: 'is_active = 1')).map(MenuItem.fromRow)) m.id: m};
+    final ids = {for (final d in openDays) ...byDay[d]!.keys}.where(menu.containsKey);
+    final recipes = await KitchenRepository.allRecipes();
+    final need = <String, double>{};
+    final dishes = <Map<String, Object?>>[];
+    for (final id in ids) {
+      final qs = [for (final d in openDays) byDay[d]![id] ?? 0];
+      final avg = qs.reduce((a, b) => a + b) / qs.length;
+      if (avg <= 0) continue;
+      final prep = avg.ceil();
+      for (final l in recipes[id] ?? const []) {
+        need[l.ingredientId] = (need[l.ingredientId] ?? 0) + l.quantity * prep;
+      }
+      dishes.add({
+        'item_id': id,
+        'name': menu[id]!.name,
+        'average': _round(avg, 1),
+        'lowest': qs.reduce(math.min),
+        'highest': qs.reduce(math.max),
+        'suggested_prep': prep,
+      });
+    }
+    dishes.sort((a, b) => _num(b['average']).compareTo(_num(a['average'])));
+    final ingredients = {for (final i in await KitchenRepository.ingredients()) i.id: i};
+    final needs = [
+      for (final e in need.entries)
+        if (ingredients[e.key] case final i?)
+          {
+            'ingredient': i.name,
+            'needed': _round(e.value, 3),
+            'unit': i.unit,
+            'in_stock': _round(i.currentStock, 3),
+            'short_by': e.value > i.currentStock ? _round(e.value - i.currentStock, 3) : 0,
+          },
+    ]..sort((a, b) => _num(b['short_by']).compareTo(_num(a['short_by'])));
+    return {
+      'date': DateRange(date, date).label,
+      'weekday': days[date.weekday - 1],
+      'based_on_days': openDays,
+      'weeks_used': openDays.length,
+      'dishes': dishes,
+      'ingredients_for_suggested_prep': needs,
+      'note': 'Average of the same weekday in past weeks; deals counted as their contents. suggested_prep rounds the average up.',
+    };
+  }
+
+  Future<Map<String, Object?>> menuAnalysis(DateRange r) async {
+    final db = await _db;
+    final menu = (await db.query('menu_items', where: 'is_active = 1')).map(MenuItem.fromRow).toList();
+    final costs = await KitchenRepository.effectiveCosts();
+    final sold = {
+      for (final x in await db.rawQuery('''
+        SELECT oi.menu_item_id AS id, SUM(oi.quantity) AS q, SUM(oi.line_total) AS rev
+        FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE o.dateTime >= ? AND o.dateTime < ? GROUP BY oi.menu_item_id
+      ''', r.args))
+        x['id'] as String: (_int(x['q']), _num(x['rev']).toDouble()),
+    };
+    final rows = <Map<String, Object?>>[];
+    final notSold = <String>[];
+    final unknownCost = <Map<String, Object?>>[];
+    for (final m in menu) {
+      final (q, rev) = sold[m.id] ?? (0, 0.0);
+      if (q == 0) {
+        notSold.add(m.name);
+        continue;
+      }
+      final c = costs[m.id];
+      final row = {
+        'item_id': m.id,
+        'name': m.name,
+        'category': m.category,
+        'quantity': q,
+        'revenue': _money(rev),
+        'price': m.price,
+        'cost_now': c == null ? null : _money(c),
+        'margin_per_unit': c == null ? null : _money(m.price - c),
+        'margin_pct': c == null || m.price <= 0 ? null : _pct((m.price - c) / m.price),
+      };
+      (c == null ? unknownCost : rows).add(row);
+    }
+    if (rows.isEmpty) {
+      return {
+        'period': r.label,
+        'groups': const {},
+        'not_sold': notSold,
+        'unknown_cost': unknownCost,
+        'note': 'No sold items with a known cost in this period.',
+      };
+    }
+    final totalQty = rows.fold<int>(0, (s, x) => s + (x['quantity'] as int));
+    final popularAt = 0.7 * totalQty / rows.length;
+    final avgMargin = rows.fold<double>(0, (s, x) => s + _num(x['margin_per_unit']) * (x['quantity'] as int)) / totalQty;
+    final groups = <String, List<Map<String, Object?>>>{'stars': [], 'workhorses': [], 'puzzles': [], 'dogs': []};
+    for (final x in rows) {
+      final popular = (x['quantity'] as int) >= popularAt;
+      final profitable = _num(x['margin_per_unit']) >= avgMargin;
+      groups[popular ? (profitable ? 'stars' : 'workhorses') : (profitable ? 'puzzles' : 'dogs')]!.add(x);
+    }
+    for (final g in groups.values) {
+      g.sort((a, b) => (b['quantity'] as int).compareTo(a['quantity'] as int));
+    }
+    return {
+      'period': r.label,
+      'popular_if_sold_at_least': _round(popularAt, 1),
+      'high_margin_if_margin_per_unit_at_least': _money(avgMargin),
+      'groups': groups,
+      'not_sold': notSold,
+      'unknown_cost': unknownCost,
+      'note': 'Margins use today\'s costs. Popular = at least 70% of the average quantity per item; '
+          'high margin = at least the sales-weighted average margin per unit.',
+    };
+  }
+
+  Future<Map<String, Object?>> reorderList(int daysToCover) async {
+    final use = await _dailyUse();
+    final items = <Map<String, Object?>>[];
+    double total = 0;
+    var unknownPrice = false;
+    for (final i in await KitchenRepository.ingredients()) {
+      final perDay = use[i.id] ?? 0;
+      final daysLeft = perDay > 0 ? i.currentStock / perDay : null;
+      final runsOut = daysLeft != null && daysLeft < daysToCover;
+      if (!i.isLow && !runsOut) continue;
+      var qty = perDay * daysToCover + i.lowStockThreshold - i.currentStock;
+      if (qty <= 0) continue;
+      qty = i.unit == 'pcs' ? qty.ceilToDouble() : (qty * 2).ceil() / 2;
+      final cost = i.costPerUnit == null ? null : qty * i.costPerUnit!;
+      if (cost == null) {
+        unknownPrice = true;
+      } else {
+        total += cost;
+      }
+      items.add({
+        'ingredient': i.name,
+        'in_stock': _round(i.currentStock, 3),
+        'unit': i.unit,
+        'average_daily_use': _round(perDay, 3),
+        'days_left': daysLeft == null ? null : _round(math.max(0, daysLeft), 1),
+        'buy': qty,
+        'estimated_cost': cost == null ? null : _money(cost),
+      });
+    }
+    items.sort((a, b) => _num(a['days_left'] ?? 1e9).compareTo(_num(b['days_left'] ?? 1e9)));
+    return {
+      'days_to_cover': daysToCover,
+      'items': items,
+      'estimated_total': _money(total),
+      if (unknownPrice) 'note': 'Some items have no purchase price yet, so the total leaves them out.',
+      if (items.isEmpty) 'note': 'Nothing needs buying for the next $daysToCover days at the current rate.',
+      'method': 'buy = daily use x days + low level - stock, rounded up. Daily use = last 14 days of sales.',
+    };
+  }
+
+  Future<Map<String, Object?>> proposeDeal(Map<String, dynamic> input) async {
+    final name = _string(input, 'name');
+    final price = (input['price'] as num?)?.toDouble();
+    if (price == null) throw ToolInputError('price is required');
+    final lines = input['items'];
+    if (lines is! List) throw ToolInputError('items must be a list');
+    final items = <String, int>{};
+    for (final l in lines) {
+      if (l is! Map || l['item_id'] is! String || l['quantity'] is! num) {
+        throw ToolInputError('each item needs item_id and quantity');
+      }
+      items[l['item_id'] as String] = (items[l['item_id']] ?? 0) + (l['quantity'] as num).toInt();
+    }
+    try {
+      final (s, check) = await SuggestionRepository.proposeDeal(
+          name: name, price: price, items: items, reason: (input['reason'] as String?) ?? '');
+      return _filed(s, check);
+    } on SuggestionRejected catch (e) {
+      throw ToolInputError('Not filed. ${e.problems.join(' ')}');
+    }
+  }
+
+  Future<Map<String, Object?>> proposePriceChange(Map<String, dynamic> input) async {
+    final id = _string(input, 'item_id');
+    final price = (input['new_price'] as num?)?.toDouble();
+    if (price == null) throw ToolInputError('new_price is required');
+    try {
+      final (s, check) = await SuggestionRepository.proposePriceChange(
+          itemId: id, newPrice: price, reason: (input['reason'] as String?) ?? '');
+      return _filed(s, check);
+    } on SuggestionRejected catch (e) {
+      throw ToolInputError('Not filed. ${e.problems.join(' ')}');
+    }
+  }
+
+  Map<String, Object?> _filed(Suggestion s, SuggestionCheck check) => {
+        'status': 'waiting_for_owner_approval',
+        'suggestion_id': s.id,
+        'title': s.title,
+        'checked_by_app': check.facts,
+        if (check.notes.isNotEmpty) 'warnings': check.notes,
+        'note': 'Nothing has changed yet. The owner approves or rejects it under Ask > Suggestions with the admin PIN.',
+      };
 
   // -------------------------------------------------------------------------
   // Helpers

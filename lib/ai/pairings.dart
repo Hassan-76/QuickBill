@@ -72,15 +72,20 @@ class PairingModel {
   }
 
   /// Loads baskets from orders in the last [days] days (default 60).
-  static Future<PairingModel> load({int days = 60, DateTime? now}) async {
+  static Future<PairingModel> load({int days = 60, DateTime? now}) {
     final n = now ?? DateTime.now();
-    final since = DateTime(n.year, n.month, n.day - days).toIso8601String();
+    return loadBetween(DateTime(n.year, n.month, n.day - days).toIso8601String(),
+        DateTime(n.year, n.month, n.day + 1).toIso8601String());
+  }
+
+  /// Loads baskets from orders with `start <= dateTime < endExclusive`.
+  static Future<PairingModel> loadBetween(String start, String endExclusive) async {
     final db = await DatabaseHelper.instance.database;
     final rows = await db.rawQuery('''
       SELECT oi.order_id AS o, oi.menu_item_id AS m
       FROM order_items oi JOIN orders ord ON ord.id = oi.order_id
-      WHERE ord.dateTime >= ?
-    ''', [since]);
+      WHERE ord.dateTime >= ? AND ord.dateTime < ?
+    ''', [start, endExclusive]);
     final baskets = <String, Set<String>>{};
     for (final r in rows) {
       baskets.putIfAbsent(r['o'] as String, () => {}).add(r['m'] as String);

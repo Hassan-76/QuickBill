@@ -2,18 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../ai/assistant.dart';
 import '../ai/restaurant_tools.dart';
+import '../ai/suggestions.dart';
+import 'suggestions_screen.dart';
 import '../license_service.dart';
 import '../providers/settings_provider.dart';
 
 /// "Ask your restaurant": questions in English, Urdu or Roman Urdu, answered
 /// from this PC's own data (ADR-007). PIN-gated by the app shell.
 class AskScreen extends StatefulWidget {
-  const AskScreen({super.key, required this.restaurantName, this.assistantOverride});
+  const AskScreen({
+    super.key,
+    required this.restaurantName,
+    this.assistantOverride,
+    this.pendingCount = SuggestionRepository.pendingCount,
+  });
 
   final String restaurantName;
 
   /// Tests inject an assistant with a fake server.
   final Assistant? assistantOverride;
+
+  /// How many suggestions wait for approval (tests pass a stub).
+  final Future<int> Function() pendingCount;
 
   @override
   State<AskScreen> createState() => _AskScreenState();
@@ -32,6 +42,27 @@ class _AskScreenState extends State<AskScreen> {
   Assistant? _assistant;
   String _builtFor = '';
   bool _busy = false;
+  int _pendingSuggestions = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPending();
+  }
+
+  Future<void> _refreshPending() async {
+    try {
+      final n = await widget.pendingCount();
+      if (mounted) setState(() => _pendingSuggestions = n);
+    } catch (_) {
+      // The badge is a convenience; never block the screen on it.
+    }
+  }
+
+  Future<void> _openSuggestions() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SuggestionsScreen()));
+    await _refreshPending();
+  }
 
   static const examples = [
     'Aaj kitni sale hui?',
@@ -79,6 +110,7 @@ class _AskScreenState extends State<AskScreen> {
       _busy = false;
     });
     _scrollToEnd();
+    if (reply.toolsUsed.any((t) => t.startsWith('propose_'))) await _refreshPending();
   }
 
   void _scrollToEnd() {
@@ -124,6 +156,16 @@ class _AskScreenState extends State<AskScreen> {
                   "Answers come from this computer's sales data. Customer names and numbers are never sent, so don't type them here.",
                   style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
+              ),
+              TextButton.icon(
+                key: const Key('openSuggestions'),
+                onPressed: _openSuggestions,
+                icon: Badge(
+                  isLabelVisible: _pendingSuggestions > 0,
+                  label: Text('$_pendingSuggestions'),
+                  child: const Icon(Icons.fact_check_outlined),
+                ),
+                label: const Text('Suggestions'),
               ),
               IconButton(
                 key: const Key('askSettings'),

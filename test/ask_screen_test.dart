@@ -27,7 +27,7 @@ void main() {
 
   testWidgets('with no server set, shows the setup card and rejects plain http', (tester) async {
     final settings = SettingsProvider();
-    await tester.pumpWidget(wrap(settings, const AskScreen(restaurantName: 'Test')));
+    await tester.pumpWidget(wrap(settings, AskScreen(restaurantName: 'Test', pendingCount: () async => 0)));
     await tester.pump();
     expect(find.text('AI assistant is off'), findsOneWidget);
 
@@ -70,7 +70,7 @@ void main() {
       licenseString: () async => 'L.S',
       context: () => AssistantContext(now: DateTime(2026, 12, 17, 20), currency: 'Rs.'),
     );
-    await tester.pumpWidget(wrap(SettingsProvider(), AskScreen(restaurantName: 'Test', assistantOverride: assistant)));
+    await tester.pumpWidget(wrap(SettingsProvider(), AskScreen(restaurantName: 'Test', assistantOverride: assistant, pendingCount: () async => 0)));
     await tester.pump();
     expect(find.text('Ask your restaurant'), findsOneWidget);
 
