@@ -5,7 +5,7 @@
 /// Prices are in PKR. IDs are strings '1'..'26'; items added later in the app
 /// use millisecondsSinceEpoch, so the two never clash.
 ///
-/// Deals are plain items for now. Phase 2 turns them into real bundles.
+/// Items 24-26 are deals: bundles defined in lib/data/starter_kitchen.dart.
 const List<Map<String, dynamic>> kDefaultMenuItems = [
   // Burgers
   {'id': '1', 'name': 'Zinger Burger', 'price': 650.0, 'category': 'Burgers'},
@@ -43,5 +43,5 @@ const List<Map<String, dynamic>> kDefaultMenuItems = [
   // Deals
   {'id': '24', 'name': 'Burger Deal (Zinger + Fries + Drink)', 'price': 899.0, 'category': 'Deals'},
   {'id': '25', 'name': 'Biryani Deal (Biryani + Raita + Drink)', 'price': 599.0, 'category': 'Deals'},
-  {'id': '26', 'name': 'Family Karahi Deal (Full Karahi + 4 Naan + 1.5L Drink)', 'price': 3199.0, 'category': 'Deals'},
+  {'id': '26', 'name': 'Family Karahi Deal (Full Karahi + 4 Naan + 1.5L Drink)', 'price': 2899.0, 'category': 'Deals'},
 ];

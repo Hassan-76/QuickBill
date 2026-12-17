@@ -38,7 +38,7 @@ void main() {
 
   test('v4 -> v6 upgrade seeds existing menu items as tracked', () async {
     final db = await DatabaseHelper.instance.database;
-    expect(await db.getVersion(), 6);
+    expect(await db.getVersion(), DatabaseHelper.schemaVersion);
 
     for (final id in ['a', 'b']) {
       final inv = await DatabaseHelper.instance.getInventory(id);

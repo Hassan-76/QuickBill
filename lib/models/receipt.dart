@@ -38,6 +38,26 @@ class Receipt {
     this.orderType = 'Takeaway',
   });
 
+  /// The same receipt with a different [newId] (used when an ID is taken).
+  Receipt withId(String newId) => Receipt(
+        id: newId,
+        dateTime: dateTime,
+        tableNumber: tableNumber,
+        items: items,
+        subtotal: subtotal,
+        taxRate: taxRate,
+        taxAmount: taxAmount,
+        serviceChargeRate: serviceChargeRate,
+        serviceChargeAmount: serviceChargeAmount,
+        discountAmount: discountAmount,
+        grandTotal: grandTotal,
+        paymentMethod: paymentMethod,
+        customerName: customerName,
+        customerContact: customerContact,
+        customerAddress: customerAddress,
+        orderType: orderType,
+      );
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -49,6 +69,7 @@ class Receipt {
         'price': e.menuItem.price,
         'category': e.menuItem.category,
         'quantity': e.quantity,
+        'itemType': e.menuItem.itemType,
       }).toList(),
       'subtotal': subtotal,
       'taxRate': taxRate,
@@ -77,6 +98,7 @@ class Receipt {
             name: item['name'],
             price: (item['price'] as num).toDouble(),
             category: item['category'],
+            itemType: item['itemType'] ?? MenuItemType.dish,
           ),
           quantity: item['quantity'],
         );

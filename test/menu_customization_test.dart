@@ -15,7 +15,7 @@ void main() {
   test('MenuProvider loads default items and categories', () async {
     final provider = MenuProvider();
     // Allow async _loadMenu to finish
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     expect(provider.items.isNotEmpty, isTrue);
     expect(provider.categories.contains('Burgers'), isTrue);
@@ -24,7 +24,7 @@ void main() {
 
   test('MenuProvider can add a new product and category', () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     final initialCount = provider.items.length;
     final item = await provider.addItem(
@@ -46,7 +46,7 @@ void main() {
 
   test('MenuProvider can update an existing product', () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     final firstItem = provider.items.first;
     final updated = await provider.updateItem(
@@ -63,7 +63,7 @@ void main() {
 
   test('MenuProvider can remove a product', () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     final initialCount = provider.items.length;
     final firstItem = provider.items.first;
@@ -76,7 +76,7 @@ void main() {
 
   test('MenuProvider can delete a category and its items', () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     expect(provider.categories.contains('Burgers'), isTrue);
     final burgerCount = provider.itemsByCategory('Burgers').length;
@@ -89,7 +89,7 @@ void main() {
 
   test('MenuProvider can reset to defaults', () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     await provider.addItem(
       name: 'Temporary Item',
@@ -103,18 +103,19 @@ void main() {
     expect(provider.items.any((i) => i.name == 'Temporary Item'), isFalse);
   });
 
-  test('New products are tracked by default, even with no initial stock',
+  test('New dishes are untracked unless the owner asks to count them',
       () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     final noStock = await provider.addItem(
         name: 'No Stock Yet', price: 10, category: 'Tracking');
     final withStock = await provider.addItem(
-        name: 'Stocked', price: 10, category: 'Tracking', initialStock: 7);
+        name: 'Stocked', price: 10, category: 'Tracking',
+        initialStock: 7, trackStock: true);
 
     final inv0 = await DatabaseHelper.instance.getInventory(noStock.id);
-    expect(inv0!['trackStock'], 1);
+    expect(inv0!['trackStock'], 0);
     expect(inv0['currentStock'], 0);
 
     final inv7 = await DatabaseHelper.instance.getInventory(withStock.id);
@@ -124,7 +125,7 @@ void main() {
 
   test('Negative initial stock is stored as zero', () async {
     final provider = MenuProvider();
-    await Future.delayed(const Duration(milliseconds: 100));
+    await provider.ready;
 
     final item = await provider.addItem(
         name: 'Negative', price: 10, category: 'Tracking', initialStock: -5);

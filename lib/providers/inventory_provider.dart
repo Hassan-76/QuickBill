@@ -1,12 +1,11 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item.dart';
 import '../models/inventory_item.dart';
-import '../data/default_menu.dart';
 import '../models/menu_item.dart';
 import '../models/stock_transaction.dart';
 import '../services/database_helper.dart';
+import '../services/menu_repository.dart';
 
 class InventoryProvider with ChangeNotifier {
   List<InventoryItem> _items = [];
@@ -44,40 +43,22 @@ class InventoryProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // 1. Fetch current menu items from SharedPreferences
+      // 1. Current menu items (SQLite, ADR-003)
       final prefs = await SharedPreferences.getInstance();
       _globalThreshold = prefs.getInt('global_low_stock_threshold') ?? 5;
-      final customMenuJson = prefs.getString('custom_menu_items');
-      final Map<String, MenuItem> menuMap = {};
+      final Map<String, MenuItem> menuMap = {
+        for (final m in await MenuRepository.activeItems()) m.id: m,
+      };
 
-      if (customMenuJson != null && customMenuJson.isNotEmpty) {
-        try {
-          final List<dynamic> decoded = jsonDecode(customMenuJson);
-          for (final item in decoded) {
-            final m = MenuItem.fromJson(item as Map<String, dynamic>);
-            menuMap[m.id] = m;
-          }
-        } catch (e) {
-          debugPrint('Error decoding menu in InventoryProvider: $e');
-        }
-      }
-
-      // If empty (fresh install before MenuProvider finishes), load defaults
-      if (menuMap.isEmpty) {
-        const defaultItems = kDefaultMenuItems;
-        for (final d in defaultItems) {
-          final m = MenuItem.fromJson(d);
-          menuMap[m.id] = m;
-        }
-      }
-
-      // 2. Ensure each menu item has an inventory row (lazy initialization)
+      // 2. Ensure each menu item has an inventory row (lazy initialization).
+      // Restaurants count ingredients (Kitchen screen), so dish-level counts
+      // start untracked; the owner can track items sold as units.
       for (final m in menuMap.values) {
         await DatabaseHelper.instance.initInventoryForItem(
           m.id,
-          initialStock: 15,
+          initialStock: 0,
           lowStockThreshold: _globalThreshold,
-          trackStock: true,
+          trackStock: false,
         );
       }
 

@@ -84,7 +84,7 @@ void main() {
   test('v6 upgrade enables tracking only for rows left by the v5 seed',
       () async {
     final db = await DatabaseHelper.instance.database;
-    expect(await db.getVersion(), 6);
+    expect(await db.getVersion(), DatabaseHelper.schemaVersion);
 
     expect(await trackOf('seeded'), 1);
     expect(await trackOf('untracked-with-stock'), 0);

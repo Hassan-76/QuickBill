@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+import '../services/order_service.dart';
 import '../models/cart_item.dart';
 import '../models/menu_item.dart';
 import '../models/order_options.dart';
@@ -164,7 +164,7 @@ class CartProvider with ChangeNotifier {
 
   Receipt generateReceipt() {
     return Receipt(
-      id: const Uuid().v4().substring(0, 8).toUpperCase(),
+      id: OrderService.newReceiptId(),
       dateTime: DateTime.now(),
       tableNumber: _orderType == OrderType.dineIn && _tableNumber.trim().isNotEmpty
           ? _tableNumber.trim()

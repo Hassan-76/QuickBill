@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/order_options.dart';
 import '../models/receipt.dart';
 import '../providers/cart_provider.dart';
+import '../providers/kitchen_provider.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/receipt_provider.dart';
 import '../providers/settings_provider.dart';
@@ -470,11 +471,15 @@ class _BillScreenState extends State<BillScreen> {
                                   ).pushReplacementNamed('/activate');
                                   return;
                                 }
-                                receipt = cart.generateReceipt();
-                                await receiptProvider.addReceipt(receipt);
-                                await inventoryProvider.deductForSale(
-                                  receipt.items,
+                                // One transaction: order, order lines, dish
+                                // stock and ingredient stock (ADR-006).
+                                receipt = await receiptProvider.placeOrder(
+                                  cart.generateReceipt(),
                                 );
+                                await inventoryProvider.loadInventory();
+                                if (context.mounted) {
+                                  await context.read<KitchenProvider>().reload();
+                                }
                                 // Empty the cart so going back can't re-submit it.
                                 cart.clearCart();
                               } finally {

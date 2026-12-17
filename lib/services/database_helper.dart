@@ -8,17 +8,30 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 import '../models/cart_item.dart';
 import '../models/receipt.dart';
+import 'order_service.dart';
+import 'schema_v7.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
-  static Database? _database;
+  static Future<Database>? _database;
 
   DatabaseHelper._init();
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDB('quickbill.db');
-    return _database!;
+  /// Current schema version. See `onUpgrade` and lib/services/schema_v7.dart.
+  static const int schemaVersion = 7;
+
+  /// Opens the database once. Concurrent first callers share one open.
+  Future<Database> get database => _database ??= _initDB('quickbill.db');
+
+  /// Tests only: closes and deletes the database so the next access starts
+  /// from an empty file.
+  @visibleForTesting
+  Future<void> resetForTesting() async {
+    final open = _database;
+    _database = null;
+    if (open != null) await (await open).close();
+    await databaseFactory
+        .deleteDatabase(join(await getDatabasesPath(), 'quickbill.db'));
   }
 
   /// Stores the database in the per-user app-support folder
@@ -56,7 +69,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: schemaVersion,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -172,6 +185,14 @@ class DatabaseHelper {
             debugPrint('Migration error v6: $e');
           }
         }
+        if (oldVersion < 7) {
+          // No try/catch: if v7 fails, the whole upgrade rolls back and the
+          // app keeps the v6 data intact rather than a half-migrated file.
+          await addLedgerColumns(db);
+          await createV7Tables(db);
+          await importOrSeedMenu(db);
+          await backfillOrderItems(db);
+        }
       },
     );
   }
@@ -210,37 +231,39 @@ class DatabaseHelper {
       )
     ''');
 
+    // One ledger for dish stock (item_kind 'menu_item', inventoryId =
+    // inventory.id) and ingredient stock (item_kind 'ingredient',
+    // inventoryId = ingredients.id). Quantities are REAL for ingredients.
     await db.execute('''
       CREATE TABLE stock_transactions (
         id TEXT PRIMARY KEY,
         inventoryId TEXT NOT NULL,
         menuItemId TEXT NOT NULL,
         type TEXT NOT NULL,
-        quantity INTEGER NOT NULL,
-        previousStock INTEGER NOT NULL,
-        newStock INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        previousStock REAL NOT NULL,
+        newStock REAL NOT NULL,
         note TEXT DEFAULT '',
         createdAt TEXT NOT NULL,
-        FOREIGN KEY (inventoryId) REFERENCES inventory(id)
+        item_kind TEXT NOT NULL DEFAULT 'menu_item',
+        order_id TEXT
       )
     ''');
+
+    await createV7Tables(db);
+    await importOrSeedMenu(db);
   }
 
   // ===========================================================================
   // Orders & Receipts
   // ===========================================================================
 
+  /// Saves an order and its `order_items` in one transaction. Fails if the
+  /// ID already exists (an old order is never overwritten). Stock is not
+  /// touched; checkout uses `OrderService.placeOrder`, which also deducts it.
   Future<void> addReceipt(Receipt receipt) async {
     final db = await instance.database;
-    final map = receipt.toJson();
-
-    // Convert items list to a JSON string for SQLite storage
-    final itemsJson = jsonEncode(map['items']);
-    map.remove('items');
-    map['items_json'] = itemsJson;
-
-    await db.insert('orders', map,
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.transaction((txn) => OrderService.insertOrderRows(txn, receipt));
   }
 
   /// Retrieves receipts for a specific calendar date (midnight to 23:59:59)

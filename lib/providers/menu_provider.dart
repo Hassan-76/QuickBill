@@ -1,32 +1,31 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../data/default_menu.dart';
 import '../models/menu_item.dart';
 import '../services/database_helper.dart';
+import '../services/menu_repository.dart';
 
+/// The menu shown on the till. Backed by the `menu_items` and `categories`
+/// tables (ADR-003); the first open of a v7 database imports the old
+/// SharedPreferences menu or seeds the restaurant starter menu.
 class MenuProvider with ChangeNotifier {
   List<MenuItem> _items = [];
-  List<String> _customCategories = [];
+  List<String> _categories = [];
 
-  static const List<Map<String, dynamic>> _defaultItems = kDefaultMenuItems;
+  /// Completes when the first load has finished.
+  late final Future<void> ready;
+
+  MenuProvider() {
+    ready = reload();
+  }
 
   List<MenuItem> get items => _items;
 
+  /// Categories with items first (in menu order), then empty categories.
   List<String> get categories {
     final seen = <String>{};
     final result = <String>[];
-    for (final item in _items) {
-      final c = item.category.trim();
-      if (c.isNotEmpty && seen.add(c)) {
-        result.add(c);
-      }
-    }
-    for (final cat in _customCategories) {
-      final c = cat.trim();
-      if (c.isNotEmpty && seen.add(c)) {
-        result.add(c);
-      }
+    for (final c in [..._categories, ..._items.map((i) => i.category)]) {
+      final clean = c.trim();
+      if (clean.isNotEmpty && seen.add(clean)) result.add(clean);
     }
     return result;
   }
@@ -34,185 +33,113 @@ class MenuProvider with ChangeNotifier {
   List<MenuItem> itemsByCategory(String category) =>
       _items.where((i) => i.category.trim() == category.trim()).toList();
 
-  MenuProvider() {
-    _loadMenu();
+  MenuItem? byId(String id) {
+    for (final i in _items) {
+      if (i.id == id) return i;
+    }
+    return null;
   }
 
-  Future<void> _loadMenu() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    // Version 3 = restaurant starter menu. Anything older is the perfume
-    // catalog (or nothing yet), so start from the restaurant defaults.
-    final int catalogVersion = prefs.getInt('catalog_version') ?? 1;
-    if (catalogVersion < 3) {
-      await prefs.setInt('catalog_version', 3);
-      await prefs.remove('custom_menu_items');
-      await prefs.remove('custom_categories');
-      await prefs.remove('menu_prices');
+  Future<void> reload() async {
+    try {
+      _items = await MenuRepository.activeItems();
+      _categories = await MenuRepository.categories();
+    } catch (e) {
+      debugPrint('Error loading menu: $e');
     }
-
-    final List<String>? savedCategories =
-        prefs.getStringList('custom_categories');
-    if (savedCategories != null) {
-      _customCategories = List.from(savedCategories);
-    }
-
-    final String? savedMenuJson = prefs.getString('custom_menu_items');
-    if (savedMenuJson != null && savedMenuJson.isNotEmpty) {
-      try {
-        final List<dynamic> decoded = jsonDecode(savedMenuJson);
-        _items = decoded
-            .map((data) => MenuItem.fromJson(data as Map<String, dynamic>))
-            .toList();
-        notifyListeners();
-        return;
-      } catch (e) {
-        debugPrint('Error loading custom menu items: $e');
-      }
-    }
-
-    // Migration / fallback from old menu_prices key
-    final String? savedPrices = prefs.getString('menu_prices');
-    Map<String, double> priceOverrides = {};
-    if (savedPrices != null) {
-      try {
-        final Map<String, dynamic> decoded = jsonDecode(savedPrices);
-        priceOverrides =
-            decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
-      } catch (_) {}
-    }
-
-    _items = _defaultItems.map((data) {
-      final item = MenuItem.fromJson(data);
-      if (priceOverrides.containsKey(item.id)) {
-        item.price = priceOverrides[item.id]!;
-      }
-      return item;
-    }).toList();
-
-    await _saveMenu();
     notifyListeners();
   }
 
-  Future<void> _saveMenu() async {
-    final prefs = await SharedPreferences.getInstance();
-    final itemsJson = jsonEncode(_items.map((i) => i.toJson()).toList());
-    await prefs.setString('custom_menu_items', itemsJson);
-
-    // Keep menu_prices updated for backward compatibility
-    final Map<String, double> prices = {};
-    for (var item in _items) {
-      prices[item.id] = item.price;
-    }
-    await prefs.setString('menu_prices', jsonEncode(prices));
-    await prefs.setStringList('custom_categories', _customCategories);
-  }
-
-  /// Adds a new product to the menu.
+  /// Adds a new item to the menu.
   Future<MenuItem> addItem({
     required String name,
     required double price,
     required String category,
     int initialStock = 0,
-    bool trackStock = true,
+    bool trackStock = false,
+    String itemType = MenuItemType.dish,
+    double? cost,
   }) async {
     if (initialStock < 0) initialStock = 0;
-    final cleanCategory =
-        category.trim().isEmpty ? 'General' : category.trim();
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
-    final newItem = MenuItem(
-      id: id,
+    final cleanCategory = category.trim().isEmpty ? 'General' : category.trim();
+    final item = MenuItem(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
       name: name.trim(),
       price: price,
       category: cleanCategory,
+      cost: cost,
+      itemType: itemType,
     );
-
-    _items.add(newItem);
-    if (!_customCategories.contains(cleanCategory)) {
-      _customCategories.add(cleanCategory);
-    }
-
-    notifyListeners();
-    await _saveMenu();
+    await MenuRepository.insert(item);
     await DatabaseHelper.instance.initInventoryForItem(
-      newItem.id,
+      item.id,
       initialStock: initialStock,
       trackStock: trackStock,
     );
-    return newItem;
+    await reload();
+    return item;
   }
 
-  /// Updates an existing product's details.
+  /// Updates an existing item's name, price and category (and optionally
+  /// its type).
   Future<bool> updateItem({
     required String id,
     required String name,
     required double price,
     required String category,
+    String? itemType,
   }) async {
-    final index = _items.indexWhere((i) => i.id == id);
-    if (index >= 0) {
-      final cleanCategory =
-          category.trim().isEmpty ? 'General' : category.trim();
-      _items[index].name = name.trim();
-      _items[index].price = price;
-      _items[index].category = cleanCategory;
-      if (!_customCategories.contains(cleanCategory)) {
-        _customCategories.add(cleanCategory);
-      }
-      notifyListeners();
-      await _saveMenu();
-      return true;
-    }
-    return false;
+    final current = byId(id);
+    if (current == null) return false;
+    final cleanCategory = category.trim().isEmpty ? 'General' : category.trim();
+    await MenuRepository.update(current.copyWith(
+      name: name.trim(),
+      price: price,
+      category: cleanCategory,
+      itemType: itemType,
+    ));
+    await reload();
+    return true;
   }
 
-  /// Removes a product by its ID.
+  /// Sets (or clears, with null) the owner's manual cost for an item.
+  Future<void> setCost(String id, double? cost) async {
+    await MenuRepository.setCost(id, cost);
+    await reload();
+  }
+
+  /// Removes an item from the menu. It is hidden, not deleted, so old orders
+  /// and reports keep its name.
   Future<bool> removeItem(String itemId) async {
-    final index = _items.indexWhere((i) => i.id == itemId);
-    if (index >= 0) {
-      _items.removeAt(index);
-      notifyListeners();
-      await _saveMenu();
-      await DatabaseHelper.instance.deleteInventoryForItem(itemId);
-      return true;
-    }
-    return false;
+    if (byId(itemId) == null) return false;
+    await MenuRepository.hide(itemId);
+    await reload();
+    return true;
   }
 
-  /// Updates price only (keeps existing behavior).
   Future<void> updatePrice(String itemId, double newPrice) async {
-    final index = _items.indexWhere((i) => i.id == itemId);
-    if (index >= 0) {
-      _items[index].price = newPrice;
-      notifyListeners();
-      await _saveMenu();
-    }
+    final current = byId(itemId);
+    if (current == null) return;
+    await MenuRepository.update(current.copyWith(price: newPrice));
+    await reload();
   }
 
-  /// Adds a new category name.
   Future<void> addCategory(String categoryName) async {
     final clean = categoryName.trim();
-    if (clean.isNotEmpty && !_customCategories.contains(clean)) {
-      _customCategories.add(clean);
-      notifyListeners();
-      await _saveMenu();
-    }
+    if (clean.isEmpty) return;
+    await MenuRepository.addCategory(clean);
+    await reload();
   }
 
-  /// Deletes a category and removes all items belonging to it.
+  /// Deletes a category and removes (hides) all items in it.
   Future<void> deleteCategory(String categoryName) async {
-    final clean = categoryName.trim();
-    _customCategories.remove(clean);
-    _items.removeWhere((item) => item.category.trim() == clean);
-    notifyListeners();
-    await _saveMenu();
+    await MenuRepository.removeCategory(categoryName.trim());
+    await reload();
   }
 
-  /// Resets menu back to default factory items.
+  /// Back to the restaurant starter menu, recipes and deals.
   Future<void> resetToDefaults() async {
-    _items = _defaultItems.map((data) => MenuItem.fromJson(data)).toList();
-    _customCategories.clear();
-    notifyListeners();
-    await _saveMenu();
+    await MenuRepository.resetToDefaults();
+    await reload();
   }
 }

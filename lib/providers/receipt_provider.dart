@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/receipt.dart';
 import '../services/database_helper.dart';
+import '../services/order_service.dart';
 
 class ReceiptProvider with ChangeNotifier {
   List<Receipt> _receipts = [];
@@ -38,6 +39,19 @@ class ReceiptProvider with ChangeNotifier {
         receipt.dateTime.day == _viewingDate.day) {
       await loadReceiptsForDate(_viewingDate);
     }
+  }
+
+  /// Saves a finished order with its stock deduction in one transaction
+  /// (see OrderService) and returns the saved receipt (its ID may differ
+  /// if the generated one was already taken).
+  Future<Receipt> placeOrder(Receipt receipt) async {
+    final saved = await OrderService.placeOrder(receipt);
+    if (saved.dateTime.year == _viewingDate.year &&
+        saved.dateTime.month == _viewingDate.month &&
+        saved.dateTime.day == _viewingDate.day) {
+      await loadReceiptsForDate(_viewingDate);
+    }
+    return saved;
   }
 
   Future<void> search(String query) async {
