@@ -1,0 +1,570 @@
+import 'dart:math' as math;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../models/menu_item.dart';
+import '../services/database_helper.dart';
+import '../services/kitchen_repository.dart';
+
+/// A tool input the model got wrong (bad date, unknown item...). Sent back
+/// as an error tool_result so the model can correct itself.
+class ToolInputError implements Exception {
+  ToolInputError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The read-only tools the assistant can call (ADR-007, ADR-008).
+///
+/// Every number the assistant states is computed here, never by the model.
+/// Results are plain JSON maps with money rounded to 2 decimals and the
+/// period they cover.
+///
+/// PRIVACY: these queries must never read the customer columns of `orders`
+/// or the saved item JSON (docs/06-security-privacy.md). A test scans this file
+/// for those names.
+///
+/// The names and inputs must match server/src/agent-config.ts (also tested).
+class RestaurantTools {
+  RestaurantTools({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
+
+  static const List<String> names = [
+    'sales_summary',
+    'top_items',
+    'sales_by_time',
+    'compare_periods',
+    'find_menu_items',
+    'item_details',
+    'stock_status',
+    'order_mix',
+    'deal_performance',
+  ];
+
+  Future<Database> get _db => DatabaseHelper.instance.database;
+
+  /// Runs [name] with [input]. Throws [ToolInputError] for bad input.
+  Future<Map<String, Object?>> run(String name, Map<String, dynamic> input) async {
+    switch (name) {
+      case 'sales_summary':
+        return salesSummary(_range(input));
+      case 'top_items':
+        return topItems(
+          _range(input),
+          metric: _enum(input, 'metric', const ['quantity', 'revenue', 'profit']),
+          lowest: _enum(input, 'order', const ['highest', 'lowest']) == 'lowest',
+          category: input['category'] as String?,
+          limit: ((input['limit'] as num?)?.toInt() ?? 10).clamp(1, 30),
+        );
+      case 'sales_by_time':
+        return salesByTime(_range(input),
+            _enum(input, 'group_by', const ['hour', 'weekday', 'date']));
+      case 'compare_periods':
+        return comparePeriods(
+          _range(input, start: 'a_start_date', end: 'a_end_date'),
+          _range(input, start: 'b_start_date', end: 'b_end_date'),
+        );
+      case 'find_menu_items':
+        return findMenuItems(_string(input, 'query'));
+      case 'item_details':
+        return itemDetails(_string(input, 'item_id'), _range(input));
+      case 'stock_status':
+        return stockStatus(onlyLow: input['only_low'] == true);
+      case 'order_mix':
+        return orderMix(_range(input));
+      case 'deal_performance':
+        return dealPerformance(_range(input));
+      default:
+        throw ToolInputError('Unknown tool $name');
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Tools
+  // -------------------------------------------------------------------------
+
+  Future<Map<String, Object?>> salesSummary(DateRange r) async {
+    final db = await _db;
+    final o = (await db.rawQuery('''
+      SELECT COUNT(*) AS orders, COALESCE(SUM(grandTotal), 0) AS revenue,
+             COALESCE(SUM(discountAmount), 0) AS discounts,
+             COALESCE(SUM(taxAmount), 0) AS tax,
+             COALESCE(SUM(serviceChargeAmount), 0) AS service
+      FROM orders WHERE dateTime >= ? AND dateTime < ?
+    ''', r.args)).first;
+    final i = (await db.rawQuery('''
+      SELECT COALESCE(SUM(oi.quantity), 0) AS items_sold,
+             COALESCE(SUM(oi.line_total), 0) AS item_sales,
+             COALESCE(SUM(CASE WHEN oi.unit_cost IS NOT NULL THEN oi.line_total END), 0) AS costed_sales,
+             COALESCE(SUM(oi.unit_cost * oi.quantity), 0) AS item_cost
+      FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.dateTime >= ? AND o.dateTime < ?
+    ''', r.args)).first;
+    final orders = _int(o['orders']);
+    final revenue = _num(o['revenue']);
+    final itemSales = _num(i['item_sales']);
+    final costedSales = _num(i['costed_sales']);
+    final itemCost = _num(i['item_cost']);
+    return {
+      'period': r.label,
+      'orders': orders,
+      'revenue': _money(revenue),
+      'average_order_value': orders == 0 ? 0 : _money(revenue / orders),
+      'discounts_given': _money(_num(o['discounts'])),
+      'tax_collected': _money(_num(o['tax'])),
+      'service_charge_collected': _money(_num(o['service'])),
+      'items_sold': _int(i['items_sold']),
+      'item_sales_before_discounts': _money(itemSales),
+      'gross_profit_on_costed_items': costedSales == 0 ? null : _money(costedSales - itemCost),
+      'gross_margin_pct_on_costed_items':
+          costedSales == 0 ? null : _pct((costedSales - itemCost) / costedSales),
+      'share_of_item_sales_with_known_cost_pct':
+          itemSales == 0 ? null : _pct(costedSales / itemSales),
+      'note': 'Revenue is what customers paid (after discounts, with tax and service). '
+          'Gross profit covers only items whose cost was known at the time of sale.',
+    };
+  }
+
+  Future<Map<String, Object?>> topItems(DateRange r,
+      {required String metric,
+      required bool lowest,
+      String? category,
+      int limit = 10}) async {
+    final db = await _db;
+    final sold = await db.rawQuery('''
+      SELECT oi.menu_item_id AS id, MAX(oi.name) AS name, MAX(oi.category) AS category,
+             SUM(oi.quantity) AS quantity, SUM(oi.line_total) AS revenue,
+             SUM(CASE WHEN oi.unit_cost IS NOT NULL
+                      THEN oi.line_total - oi.unit_cost * oi.quantity END) AS profit,
+             SUM(CASE WHEN oi.unit_cost IS NULL THEN oi.quantity ELSE 0 END) AS uncosted_qty
+      FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.dateTime >= ? AND o.dateTime < ?
+      GROUP BY oi.menu_item_id
+    ''', r.args);
+    final rows = <String, Map<String, Object?>>{};
+    for (final s in sold) {
+      final uncosted = _int(s['uncosted_qty']);
+      rows[s['id'] as String] = {
+        'item_id': s['id'],
+        'name': s['name'],
+        'category': s['category'],
+        'quantity': _int(s['quantity']),
+        'revenue': _money(_num(s['revenue'])),
+        'gross_profit': uncosted == _int(s['quantity']) ? null : _money(_num(s['profit'])),
+        if (uncosted > 0) 'units_without_known_cost': uncosted,
+      };
+    }
+    // Active items with no sales count as zero (so "slowest sellers" finds them).
+    for (final m in await db.query('menu_items', where: 'is_active = 1')) {
+      final id = m['id'] as String;
+      rows.putIfAbsent(id, () => {
+            'item_id': id,
+            'name': m['name'],
+            'category': m['category'],
+            'quantity': 0,
+            'revenue': 0,
+            'gross_profit': 0,
+          });
+    }
+    var list = rows.values.toList();
+    if (category != null && category.trim().isNotEmpty) {
+      final c = category.trim().toLowerCase();
+      list = list.where((e) => (e['category'] as String).toLowerCase() == c).toList();
+    }
+    final key = metric == 'profit' ? 'gross_profit' : metric;
+    if (metric == 'profit') list = list.where((e) => e[key] != null).toList();
+    list.sort((a, b) {
+      final c = (_num(a[key])).compareTo(_num(b[key]));
+      return lowest ? c : -c;
+    });
+    return {
+      'period': r.label,
+      'metric': metric,
+      'order': lowest ? 'lowest' : 'highest',
+      'category': ?category,
+      'items': list.take(limit).toList(),
+      'note': 'Revenue and profit are item sales before order discounts, tax and service charge.',
+    };
+  }
+
+  Future<Map<String, Object?>> salesByTime(DateRange r, String groupBy) async {
+    final db = await _db;
+    final expr = switch (groupBy) {
+      'hour' => 'CAST(substr(dateTime, 12, 2) AS INTEGER)',
+      'weekday' => "CAST(strftime('%w', substr(dateTime, 1, 19)) AS INTEGER)",
+      _ => 'substr(dateTime, 1, 10)',
+    };
+    final rows = await db.rawQuery('''
+      SELECT $expr AS bucket, COUNT(*) AS orders, SUM(grandTotal) AS revenue
+      FROM orders WHERE dateTime >= ? AND dateTime < ?
+      GROUP BY bucket ORDER BY bucket
+    ''', r.args);
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    final weekdayCounts = List<int>.filled(7, 0);
+    for (var d = r.start; d.isBefore(r.endExclusive); d = DateTime(d.year, d.month, d.day + 1)) {
+      weekdayCounts[d.weekday % 7]++;
+    }
+    final buckets = rows.map((row) {
+      final orders = _int(row['orders']);
+      final revenue = _num(row['revenue']);
+      return switch (groupBy) {
+        'hour' => {
+            'hour': '${row['bucket'].toString().padLeft(2, '0')}:00-${row['bucket'].toString().padLeft(2, '0')}:59',
+            'orders': orders,
+            'revenue': _money(revenue),
+          },
+        'weekday' => {
+            'weekday': days[_int(row['bucket'])],
+            'orders': orders,
+            'revenue': _money(revenue),
+            'days_in_period': weekdayCounts[_int(row['bucket'])],
+            'average_revenue_per_day': _money(revenue / math.max(1, weekdayCounts[_int(row['bucket'])])),
+          },
+        _ => {'date': row['bucket'], 'orders': orders, 'revenue': _money(revenue)},
+      };
+    }).toList();
+    return {'period': r.label, 'group_by': groupBy, 'rows': buckets};
+  }
+
+  Future<Map<String, Object?>> comparePeriods(DateRange a, DateRange b) async {
+    final db = await _db;
+    Future<Map<String, num>> totals(DateRange r) async {
+      final row = (await db.rawQuery(
+          'SELECT COUNT(*) AS n, COALESCE(SUM(grandTotal), 0) AS rev FROM orders WHERE dateTime >= ? AND dateTime < ?',
+          r.args)).first;
+      final n = _int(row['n']);
+      final rev = _num(row['rev']);
+      return {'orders': n, 'revenue': _money(rev), 'average_order_value': n == 0 ? 0 : _money(rev / n)};
+    }
+
+    Future<Map<String, (String, int)>> qty(DateRange r) async {
+      final rows = await db.rawQuery('''
+        SELECT oi.menu_item_id AS id, MAX(oi.name) AS name, SUM(oi.quantity) AS q
+        FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE o.dateTime >= ? AND o.dateTime < ? GROUP BY oi.menu_item_id
+      ''', r.args);
+      return {for (final x in rows) x['id'] as String: (x['name'] as String, _int(x['q']))};
+    }
+
+    final ta = await totals(a), tb = await totals(b);
+    final qa = await qty(a), qb = await qty(b);
+    final changes = <Map<String, Object?>>[];
+    for (final id in {...qa.keys, ...qb.keys}) {
+      final na = qa[id]?.$2 ?? 0, nb = qb[id]?.$2 ?? 0;
+      if (na == nb) continue;
+      changes.add({
+        'name': qa[id]?.$1 ?? qb[id]!.$1,
+        'quantity_a': na,
+        'quantity_b': nb,
+        'change': nb - na,
+      });
+    }
+    changes.sort((x, y) => (y['change'] as int).compareTo(x['change'] as int));
+    Map<String, Object?> diff(String k) {
+      final va = ta[k]!, vb = tb[k]!;
+      return {
+        'a': va,
+        'b': vb,
+        'change': _money((vb - va).toDouble()),
+        'change_pct': va == 0 ? null : _pct((vb - va) / va),
+      };
+    }
+
+    return {
+      'period_a': a.label,
+      'period_b': b.label,
+      'orders': diff('orders'),
+      'revenue': diff('revenue'),
+      'average_order_value': diff('average_order_value'),
+      'biggest_increases_b_vs_a': changes.where((c) => (c['change'] as int) > 0).take(5).toList(),
+      'biggest_decreases_b_vs_a':
+          changes.reversed.where((c) => (c['change'] as int) < 0).take(5).toList(),
+      'note': 'change = period B minus period A.',
+    };
+  }
+
+  Future<Map<String, Object?>> findMenuItems(String query) async {
+    final q = _norm(query);
+    if (q.isEmpty) throw ToolInputError('query is empty');
+    final items = (await (await _db).query('menu_items', where: 'is_active = 1'))
+        .map(MenuItem.fromRow)
+        .toList();
+    final scored = <(int, MenuItem)>[];
+    for (final m in items) {
+      final name = _norm(m.name);
+      int? score;
+      if (name == q) {
+        score = 0;
+      } else if (name.contains(q)) {
+        score = 1;
+      } else {
+        final qWords = q.split(' ');
+        final nWords = name.split(' ');
+        final allMatch = qWords.every((w) => nWords.any((n) =>
+            n.startsWith(w) || (w.length >= 4 && _editDistance(w, n) <= (w.length >= 7 ? 2 : 1))));
+        if (allMatch) score = 2;
+      }
+      if (score != null) scored.add((score, m));
+    }
+    scored.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.name.length.compareTo(b.$2.name.length));
+    return {
+      'query': query,
+      'matches': [
+        for (final (_, m) in scored.take(10))
+          {'item_id': m.id, 'name': m.name, 'category': m.category, 'type': m.itemType, 'price': m.price},
+      ],
+      if (scored.isEmpty) 'note': 'No menu item matches. Ask the owner which item they mean.',
+    };
+  }
+
+  Future<Map<String, Object?>> itemDetails(String id, DateRange r) async {
+    final db = await _db;
+    final rows = await db.query('menu_items', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) throw ToolInputError('No menu item with id $id. Use find_menu_items first.');
+    final m = MenuItem.fromRow(rows.first);
+    final costs = await KitchenRepository.effectiveCosts();
+    final cost = costs[m.id];
+    final sales = (await db.rawQuery('''
+      SELECT COALESCE(SUM(oi.quantity), 0) AS q, COALESCE(SUM(oi.line_total), 0) AS rev,
+             COUNT(DISTINCT oi.order_id) AS orders
+      FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE oi.menu_item_id = ? AND o.dateTime >= ? AND o.dateTime < ?
+    ''', [id, ...r.args])).first;
+    final last = (await db.rawQuery('''
+      SELECT MAX(o.dateTime) AS last FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE oi.menu_item_id = ?
+    ''', [id])).first['last'] as String?;
+
+    final ingredients = {
+      for (final i in await KitchenRepository.ingredients(activeOnly: false)) i.id: i,
+    };
+    final recipe = [
+      for (final l in await KitchenRepository.recipe(id))
+        {
+          'ingredient': ingredients[l.ingredientId]?.name ?? l.ingredientId,
+          'quantity': l.quantity,
+          'unit': ingredients[l.ingredientId]?.unit,
+        },
+    ];
+    final names = {for (final x in await db.query('menu_items')) x['id'] as String: x['name']};
+    final deal = [
+      for (final c in await KitchenRepository.dealComponents(id))
+        {'item': names[c.menuItemId] ?? c.menuItemId, 'quantity': c.quantity},
+    ];
+    return {
+      'item_id': m.id,
+      'name': m.name,
+      'category': m.category,
+      'type': m.itemType,
+      'on_menu': rows.first['is_active'] == 1,
+      'price': m.price,
+      'cost': cost == null ? null : _money(cost),
+      'cost_source': m.cost != null
+          ? 'typed in by owner'
+          : cost != null
+              ? (m.isDeal ? 'sum of deal contents' : 'recipe')
+              : 'unknown',
+      'margin_pct': cost == null || m.price <= 0 ? null : _pct((m.price - cost) / m.price),
+      if (recipe.isNotEmpty) 'recipe_per_one': recipe,
+      if (deal.isNotEmpty) 'deal_contains': deal,
+      'sales': {
+        'period': r.label,
+        'quantity': _int(sales['q']),
+        'revenue': _money(_num(sales['rev'])),
+        'orders': _int(sales['orders']),
+      },
+      'last_sold': last?.substring(0, 10),
+    };
+  }
+
+  Future<Map<String, Object?>> stockStatus({required bool onlyLow}) async {
+    final db = await _db;
+    final today = _now();
+    final since = DateTime(today.year, today.month, today.day - 13).toIso8601String();
+    final use = {
+      for (final r in await db.rawQuery('''
+        SELECT inventoryId AS id, -SUM(quantity) AS used FROM stock_transactions
+        WHERE item_kind = 'ingredient' AND type = 'sale' AND createdAt >= ?
+        GROUP BY inventoryId
+      ''', [since]))
+        r['id'] as String: _num(r['used']),
+    };
+    final list = <Map<String, Object?>>[];
+    for (final i in await KitchenRepository.ingredients()) {
+      if (onlyLow && !i.isLow) continue;
+      final perDay = (use[i.id] ?? 0) / 14;
+      list.add({
+        'ingredient': i.name,
+        'stock': _round(i.currentStock, 3),
+        'unit': i.unit,
+        'low_level': i.lowStockThreshold,
+        'status': i.currentStock < 0
+            ? 'negative (usage or deliveries not recorded)'
+            : i.isOut
+                ? 'out'
+                : i.isLow
+                    ? 'low'
+                    : 'ok',
+        'price_per_unit': i.costPerUnit == null ? null : _money(i.costPerUnit!),
+        'average_daily_use_last_14_days': _round(perDay, 3),
+        'estimated_days_left': perDay <= 0 || i.currentStock <= 0
+            ? null
+            : _round(i.currentStock / perDay, 1),
+      });
+    }
+    list.sort((a, b) => _num(a['estimated_days_left'] ?? 1e9).compareTo(_num(b['estimated_days_left'] ?? 1e9)));
+    return {
+      'as_of': today.toIso8601String().substring(0, 16),
+      'only_low': onlyLow,
+      'ingredients': list,
+      if (list.isEmpty) 'note': onlyLow ? 'Nothing is low.' : 'No ingredients are set up yet.',
+    };
+  }
+
+  Future<Map<String, Object?>> orderMix(DateRange r) async {
+    final db = await _db;
+    Future<List<Map<String, Object?>>> split(String column) async {
+      final rows = await db.rawQuery('''
+        SELECT $column AS k, COUNT(*) AS n, COALESCE(SUM(grandTotal), 0) AS rev
+        FROM orders WHERE dateTime >= ? AND dateTime < ? GROUP BY $column ORDER BY n DESC
+      ''', r.args);
+      final total = rows.fold<int>(0, (s, x) => s + _int(x['n']));
+      return [
+        for (final x in rows)
+          {
+            'name': x['k'],
+            'orders': _int(x['n']),
+            'revenue': _money(_num(x['rev'])),
+            'share_of_orders_pct': total == 0 ? 0 : _pct(_int(x['n']) / total),
+          },
+      ];
+    }
+
+    return {
+      'period': r.label,
+      'by_order_type': await split('orderType'),
+      'by_payment_method': await split('paymentMethod'),
+    };
+  }
+
+  Future<Map<String, Object?>> dealPerformance(DateRange r) async {
+    final db = await _db;
+    final menu = {for (final m in (await db.query('menu_items')).map(MenuItem.fromRow)) m.id: m};
+    final costs = await KitchenRepository.effectiveCosts();
+    final deals = await KitchenRepository.allDeals();
+    final sold = {
+      for (final x in await db.rawQuery('''
+        SELECT oi.menu_item_id AS id, SUM(oi.quantity) AS q, SUM(oi.line_total) AS rev
+        FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE oi.item_type = 'deal' AND o.dateTime >= ? AND o.dateTime < ?
+        GROUP BY oi.menu_item_id
+      ''', r.args))
+        x['id'] as String: (_int(x['q']), _num(x['rev'])),
+    };
+    final ids = {...menu.values.where((m) => m.isDeal).map((m) => m.id), ...sold.keys};
+    final out = <Map<String, Object?>>[];
+    for (final id in ids) {
+      final m = menu[id];
+      final (q, rev) = sold[id] ?? (0, 0.0);
+      final parts = deals[id] ?? const [];
+      final partsPrice = parts.fold<double>(0, (s, p) => s + (menu[p.menuItemId]?.price ?? 0) * p.quantity);
+      final cost = costs[id];
+      out.add({
+        'deal_id': id,
+        'name': m?.name ?? id,
+        'price': m?.price,
+        'contains': [for (final p in parts) '${p.quantity} x ${menu[p.menuItemId]?.name ?? p.menuItemId}'],
+        'price_if_bought_separately': parts.isEmpty ? null : _money(partsPrice),
+        'customer_saves': parts.isEmpty || m == null ? null : _money(partsPrice - m.price),
+        'cost_now': cost == null ? null : _money(cost),
+        'margin_pct_now': cost == null || m == null || m.price <= 0 ? null : _pct((m.price - cost) / m.price),
+        'sold': q,
+        'revenue': _money(rev),
+      });
+    }
+    out.sort((a, b) => (b['sold'] as int).compareTo(a['sold'] as int));
+    return {'period': r.label, 'deals': out};
+  }
+
+  // -------------------------------------------------------------------------
+  // Helpers
+  // -------------------------------------------------------------------------
+
+  DateRange _range(Map<String, dynamic> input,
+      {String start = 'start_date', String end = 'end_date'}) {
+    final s = _date(input, start), e = _date(input, end);
+    if (e.isBefore(s)) throw ToolInputError('$end is before $start');
+    if (e.difference(s).inDays > 731) throw ToolInputError('Date range is longer than 2 years');
+    return DateRange(s, e);
+  }
+
+  static DateTime _date(Map<String, dynamic> input, String key) {
+    final v = input[key];
+    final m = v is String ? RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(v) : null;
+    if (m == null) throw ToolInputError('$key must be a date like 2026-12-31');
+    final d = DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    if (d.month != int.parse(m[2]!) || d.day != int.parse(m[3]!)) {
+      throw ToolInputError('$key is not a real date: $v');
+    }
+    return d;
+  }
+
+  static String _enum(Map<String, dynamic> input, String key, List<String> allowed) {
+    final v = input[key];
+    if (v is! String || !allowed.contains(v)) {
+      throw ToolInputError('$key must be one of ${allowed.join(', ')}');
+    }
+    return v;
+  }
+
+  static String _string(Map<String, dynamic> input, String key) {
+    final v = input[key];
+    if (v is! String || v.trim().isEmpty) throw ToolInputError('$key is required');
+    return v.trim();
+  }
+
+  static String _norm(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  static int _editDistance(String a, String b) {
+    var prev = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        cur[j] = [
+          prev[j] + 1,
+          cur[j - 1] + 1,
+          prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1),
+        ].reduce(math.min);
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  static num _num(Object? v) => v is num ? v : 0;
+  static int _int(Object? v) => v is num ? v.toInt() : 0;
+  static double _round(num v, int places) {
+    final f = math.pow(10, places);
+    return (v * f).round() / f;
+  }
+
+  static double _money(num v) => _round(v, 2);
+  static double _pct(num ratio) => _round(ratio * 100, 1);
+}
+
+/// An inclusive date range, queried as `>= start AND < day after end`.
+class DateRange {
+  DateRange(this.start, this.end);
+  final DateTime start;
+  final DateTime end;
+
+  DateTime get endExclusive => DateTime(end.year, end.month, end.day + 1);
+  List<Object?> get args => [start.toIso8601String(), endExclusive.toIso8601String()];
+
+  String get label {
+    String f(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return start == end ? f(start) : '${f(start)} to ${f(end)}';
+  }
+}
