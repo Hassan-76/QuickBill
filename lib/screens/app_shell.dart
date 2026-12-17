@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -29,13 +30,30 @@ class _AppShellState extends State<AppShell> {
   final LicenseService _licenseService = LicenseService();
 
   static const List<NavigationDestination> _destinations = [
-    NavigationDestination(icon: Icon(Icons.restaurant_menu), label: 'Menu'),
-    NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Checkout'),
     NavigationDestination(
-        icon: Icon(Icons.soup_kitchen_outlined), label: 'Kitchen'),
-    NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-    NavigationDestination(icon: Icon(Icons.tune), label: 'Manage'),
-    NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), label: 'Ask'),
+        icon: Icon(Icons.restaurant_menu_outlined),
+        selectedIcon: Icon(Icons.restaurant_menu),
+        label: 'Menu'),
+    NavigationDestination(
+        icon: Icon(Icons.point_of_sale_outlined),
+        selectedIcon: Icon(Icons.point_of_sale),
+        label: 'Checkout'),
+    NavigationDestination(
+        icon: Icon(Icons.soup_kitchen_outlined),
+        selectedIcon: Icon(Icons.soup_kitchen),
+        label: 'Kitchen'),
+    NavigationDestination(
+        icon: Icon(Icons.receipt_long_outlined),
+        selectedIcon: Icon(Icons.receipt_long),
+        label: 'History'),
+    NavigationDestination(
+        icon: Icon(Icons.tune_outlined),
+        selectedIcon: Icon(Icons.tune),
+        label: 'Manage'),
+    NavigationDestination(
+        icon: Icon(Icons.auto_awesome_outlined),
+        selectedIcon: Icon(Icons.auto_awesome),
+        label: 'Ask'),
   ];
 
   // Extra license check point #1 — runs when opening Inventory or Manage.
@@ -98,87 +116,55 @@ class _AppShellState extends State<AppShell> {
               selectedIndex: _selectedIndex,
               onDestinationSelected: _onTabSelected,
               labelType: NavigationRailLabelType.all,
-              backgroundColor: cs.surfaceContainerLow,
+              minWidth: 84,
+              groupAlignment: -0.85,
               leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.only(top: 18, bottom: 8),
                 child: Column(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         gradient: RestaurantTheme.buttonGradient,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: RestaurantTheme.brand.withValues(alpha: 0.35),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                        borderRadius: BorderRadius.circular(13),
                       ),
-                      child: const Icon(Icons.restaurant_menu,
-                          color: Colors.white, size: 24),
+                      child: const Icon(Icons.restaurant,
+                          color: Colors.white, size: 22),
                     ),
                     const SizedBox(height: 6),
                     Text('QuickBill',
                         style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: cs.primary)),
-                    const SizedBox(height: 2),
-                    // Restaurant name badge
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 72),
-                      child: Text(
-                        widget.restaurantName,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                            fontSize: 9,
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w500),
-                      ),
-                    ),
+                            color: cs.onSurface)),
                   ],
                 ),
               ),
-              destinations: const [
-                NavigationRailDestination(
-                    icon: Icon(Icons.restaurant_menu),
-                    label: Text('Menu')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.point_of_sale),
-                    label: Text('Checkout')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.soup_kitchen_outlined),
-                    label: Text('Kitchen')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.history), label: Text('History')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.tune), label: Text('Manage')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.auto_awesome_outlined),
-                    label: Text('Ask')),
+              destinations: [
+                for (final d in _destinations)
+                  NavigationRailDestination(
+                    icon: d.icon,
+                    selectedIcon: d.selectedIcon,
+                    label: Text(d.label),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                  ),
               ],
             ),
 
-            // Divider
             VerticalDivider(thickness: 1, width: 1, color: cs.outlineVariant),
 
             // Main content
             Expanded(
               child: Column(
                 children: [
-                  // Top bar
+                  // Top bar: screen title, restaurant, date and time
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 12),
+                    height: 64,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     decoration: BoxDecoration(
-                      color: cs.surface,
                       border: Border(
-                          bottom: BorderSide(
-                              color: cs.outlineVariant, width: 1)),
+                          bottom: BorderSide(color: cs.outlineVariant)),
                     ),
                     child: Row(
                       children: [
@@ -187,32 +173,19 @@ class _AppShellState extends State<AppShell> {
                           style: GoogleFonts.outfit(
                               fontSize: 22, fontWeight: FontWeight.w700),
                         ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: cs.primaryContainer.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: cs.primary.withValues(alpha: 0.25)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.workspace_premium,
-                                  size: 14, color: cs.primary),
-                              const SizedBox(width: 4),
-                              Text(
-                                widget.restaurantName,
-                                style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    color: cs.primary,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
+                        const SizedBox(width: 14),
+                        Flexible(
+                          child: Text(
+                            widget.restaurantName,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: cs.onSurfaceVariant),
                           ),
                         ),
+                        const Spacer(),
+                        const _Clock(),
                       ],
                     ),
                   ),
@@ -224,6 +197,7 @@ class _AppShellState extends State<AppShell> {
             // Persistent order panel (only on menu and checkout tabs)
             if (_selectedIndex <= 1)
               OrderPanel(
+                showCheckoutButton: _selectedIndex == 0,
                 onProceedToCheckout: () =>
                     setState(() => _selectedIndex = 1),
               ),
@@ -282,5 +256,63 @@ class _AppShellState extends State<AppShell> {
       default:
         return 'QuickBill';
     }
+  }
+}
+
+/// Date and time for the counter, updated every 20 seconds.
+class _Clock extends StatefulWidget {
+  const _Clock();
+  @override
+  State<_Clock> createState() => _ClockState();
+}
+
+class _ClockState extends State<_Clock> {
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  late Timer _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final h = _now.hour % 12 == 0 ? 12 : _now.hour % 12;
+    final time = '$h:${_now.minute.toString().padLeft(2, '0')} ${_now.hour < 12 ? 'AM' : 'PM'}';
+    final date = '${_days[_now.weekday - 1]}, ${_now.day} ${_months[_now.month - 1]}';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.calendar_today_outlined, size: 15, color: cs.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Text(date,
+            style: GoogleFonts.inter(fontSize: 13, color: cs.onSurfaceVariant)),
+        const SizedBox(width: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(time,
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
+      ],
+    );
   }
 }

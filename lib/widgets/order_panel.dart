@@ -5,13 +5,15 @@ import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/cart_item_tile.dart';
 import '../widgets/order_type_selector.dart';
-import '../utils/restaurant_theme.dart';
 import 'pairing_suggestions.dart';
 
 class OrderPanel extends StatefulWidget {
   final VoidCallback onProceedToCheckout;
 
-  const OrderPanel({super.key, required this.onProceedToCheckout});
+  const OrderPanel({super.key, required this.onProceedToCheckout, this.showCheckoutButton = true});
+
+  /// Off on the Checkout screen itself, where the button would go nowhere.
+  final bool showCheckoutButton;
 
   @override
   State<OrderPanel> createState() => _OrderPanelState();
@@ -26,56 +28,50 @@ class _OrderPanelState extends State<OrderPanel> {
     return Consumer<CartProvider>(
       builder: (context, cart, child) {
         return Container(
-          width: 340,
+          width: 360,
           decoration: BoxDecoration(
             color: cs.surface,
-            border: Border(left: BorderSide(color: cs.outlineVariant, width: 1)),
+            border: Border(left: BorderSide(color: cs.outlineVariant)),
           ),
           child: Column(
             children: [
               // Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                height: 64,
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      cs.primaryContainer.withValues(alpha: 0.4),
-                      cs.surfaceContainerHigh.withValues(alpha: 0.3),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: Border(
-                      bottom: BorderSide(
-                          color: cs.outlineVariant.withValues(alpha: 0.6),
-                          width: 1)),
+                  border: Border(bottom: BorderSide(color: cs.outlineVariant)),
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        gradient: RestaurantTheme.buttonGradient,
-                        borderRadius: BorderRadius.circular(8),
+                    Text('Current order',
+                        style: GoogleFonts.outfit(
+                            fontSize: 19, fontWeight: FontWeight.w700)),
+                    if (cart.items.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text('${cart.totalItemCount}',
+                            style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: cs.onPrimaryContainer)),
                       ),
-                      child: const Icon(Icons.receipt_long,
-                          color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text('Current Order',
-                          style: GoogleFonts.outfit(
-                              fontSize: 17, fontWeight: FontWeight.w700)),
-                    ),
+                    ],
+                    const Spacer(),
                     if (cart.items.isNotEmpty)
                       TextButton.icon(
                         onPressed: () => cart.clearCart(),
-                        icon: const Icon(Icons.delete_sweep, size: 18),
+                        icon: const Icon(Icons.delete_outline, size: 18),
                         label: const Text('Clear'),
                         style: TextButton.styleFrom(
                           foregroundColor: cs.error,
-                          textStyle: const TextStyle(fontSize: 12),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: GoogleFonts.inter(
+                              fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                       ),
                   ],
@@ -92,17 +88,31 @@ class _OrderPanelState extends State<OrderPanel> {
               Expanded(
                 child: cart.items.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.shopping_cart_outlined,
-                                size: 48,
-                                color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
-                            const SizedBox(height: 8),
-                            Text('No items yet',
-                                style: GoogleFonts.inter(
-                                    color: cs.onSurfaceVariant, fontSize: 14)),
-                          ],
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainerHigh,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.shopping_bag_outlined,
+                                    size: 32, color: cs.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 14),
+                              Text('No items yet',
+                                  style: GoogleFonts.outfit(
+                                      fontSize: 16, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 4),
+                              Text('Tap a dish on the menu to add it.',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.inter(
+                                      color: cs.onSurfaceVariant, fontSize: 13)),
+                            ],
+                          ),
                         ),
                       )
                     : ListView.separated(
@@ -110,7 +120,7 @@ class _OrderPanelState extends State<OrderPanel> {
                             horizontal: 12, vertical: 8),
                         itemCount: cart.items.length,
                         separatorBuilder: (context, index) =>
-                            Divider(height: 1, color: cs.outlineVariant),
+                            Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
                         itemBuilder: (context, index) {
                           return Dismissible(
                             key: ValueKey(cart.items[index].menuItem.id),
@@ -134,86 +144,53 @@ class _OrderPanelState extends State<OrderPanel> {
 
               // Bottom totals + checkout button
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      cs.surfaceContainerHigh,
-                      cs.surfaceContainerLow,
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  border: Border(
-                      top: BorderSide(
-                          color: cs.outlineVariant.withValues(alpha: 0.6),
-                          width: 1)),
+                  color: cs.surfaceContainerLow,
+                  border: Border(top: BorderSide(color: cs.outlineVariant)),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Total (${cart.totalItemCount} items)',
+                        Text('Subtotal',
                             style: GoogleFonts.inter(
                                 color: cs.onSurfaceVariant,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500)),
+                        const Spacer(),
                         Text(
                           '$currencySymbol${cart.subtotal.toStringAsFixed(2)}',
                           style: GoogleFonts.outfit(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: cs.primary,
-                          ),
+                              fontSize: 22, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 2),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Tax, service and discount are added at checkout',
+                          style: GoogleFonts.inter(
+                              fontSize: 11, color: cs.onSurfaceVariant)),
+                    ),
+                    if (widget.showCheckoutButton) ...[
                     const SizedBox(height: 14),
-                    Container(
+                    SizedBox(
                       width: double.infinity,
-                      decoration: cart.items.isEmpty
-                          ? null
-                          : BoxDecoration(
-                              gradient: RestaurantTheme.buttonGradient,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color:
-                                      cs.primary.withValues(alpha: 0.35),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                      child: ElevatedButton.icon(
-                        onPressed: cart.items.isEmpty
-                            ? null
-                            : () {
-                                // Stock never blocks a sale (ADR-002). The bill screen shows any
-                                // low-stock warning when the order is placed.
-                                widget.onProceedToCheckout();
-                              },
-                        icon: const Icon(Icons.point_of_sale, size: 20),
+                      height: 50,
+                      child: FilledButton.icon(
+                        // Stock never blocks a sale (ADR-002). The bill screen
+                        // shows any low-stock warning when the order is placed.
+                        onPressed: cart.items.isEmpty ? null : widget.onProceedToCheckout,
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                        iconAlignment: IconAlignment.end,
                         label: Text('Proceed to Checkout',
                             style: GoogleFonts.outfit(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: cart.items.isEmpty
-                              ? null
-                              : Colors.transparent,
-                          foregroundColor: Colors.white,
-                          shadowColor: Colors.transparent,
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                                fontSize: 16, fontWeight: FontWeight.w700)),
                       ),
                     ),
+                    ],
                   ],
                 ),
               ),

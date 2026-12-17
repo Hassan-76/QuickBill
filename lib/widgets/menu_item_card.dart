@@ -166,138 +166,125 @@ class _MenuItemCardState extends State<MenuItemCard>
     // stock; the button stays enabled.
     const buttonText = 'Add to Order';
     const buttonIcon = Icons.add;
-    const Color buttonBg = Colors.transparent;
     const Color buttonFg = Colors.white;
     const Gradient buttonGradient = RestaurantTheme.buttonGradient;
 
     if (widget.gridMode) {
+      final inOrder = context.select<CartProvider, int>((c) {
+        for (final i in c.items) {
+          if (i.menuItem.id == widget.item.id) return i.quantity;
+        }
+        return 0;
+      });
+      void add() => _handleAdd(
+            isTracked: isTracked,
+            isOutOfStock: isOutOfStock,
+            currentStock: currentStock,
+          );
+      final radius = BorderRadius.circular(RestaurantTheme.radius);
       return ScaleTransition(
         scale: _scaleAnimation,
-        child: Card(
-          elevation: 2,
-          shadowColor: Colors.black.withValues(alpha: 0.25),
+        child: Material(
+          color: cs.surfaceContainerLow,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: radius,
             side: BorderSide(
-              color: cs.primary.withValues(alpha: 0.2),
-              width: 1,
+              color: inOrder > 0 ? cs.primary : cs.outlineVariant,
+              width: inOrder > 0 ? 1.5 : 1,
             ),
           ),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  cs.surfaceContainerLow,
-                  cs.surface,
-                ],
-              ),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => _handleAdd(
-                isTracked: isTracked,
-                isOutOfStock: isOutOfStock,
-                currentStock: currentStock,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            cs.primary.withValues(alpha: 0.22),
-                            cs.primary.withValues(alpha: 0.08),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: add,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: cs.primary.withValues(alpha: 0.3),
-                          width: 0.8,
+                        child: Icon(
+                          getMenuItemIcon(widget.item.name, widget.item.category),
+                          size: 22,
+                          color: cs.onPrimaryContainer,
                         ),
                       ),
-                      child: Icon(
-                        getMenuItemIcon(
-                            widget.item.name, widget.item.category),
-                        size: 28,
-                        color: cs.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
+                      const Spacer(),
+                      if (inOrder > 0)
+                        Container(
+                          key: Key('inOrder_${widget.item.id}'),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: cs.primary,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text('×$inOrder',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onPrimary)),
+                        )
+                      else if (isOutOfStock || isLowStock)
+                        _buildStockBadge(isTracked, isOutOfStock, isLowStock, currentStock),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: Text(
                       widget.item.name,
                       style: GoogleFonts.outfit(
-                          fontSize: 14, fontWeight: FontWeight.w600),
-                      textAlign: TextAlign.center,
+                          fontSize: 15, fontWeight: FontWeight.w600, height: 1.2),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$currencySymbol${widget.item.price.toStringAsFixed(2)}',
-                          style: GoogleFonts.outfit(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: cs.primary,
-                          ),
-                        ),
-                        if (isOutOfStock || isLowStock) ...[
-                          const SizedBox(width: 6),
-                          _buildStockBadge(
-                              isTracked, isOutOfStock, isLowStock, currentStock),
-                        ],
-                      ],
-                    ),
-                    const Spacer(),
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: buttonGradient,
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: cs.primary.withValues(alpha: 0.25),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: ElevatedButton.icon(
-                        onPressed: () => _handleAdd(
-                          isTracked: isTracked,
-                          isOutOfStock: isOutOfStock,
-                          currentStock: currentStock,
-                        ),
-                        icon: Icon(buttonIcon, size: 16),
-                        label: Text(
-                          buttonText,
-                          style: GoogleFonts.inter(
-                              fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: buttonBg,
-                          foregroundColor: buttonFg,
-                          shadowColor: Colors.transparent,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                    ),
+                  ),
+                  if (inOrder > 0 && (isOutOfStock || isLowStock)) ...[
+                    _buildStockBadge(isTracked, isOutOfStock, isLowStock, currentStock),
+                    const SizedBox(height: 6),
                   ],
-                ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '$currencySymbol${widget.item.price == widget.item.price.roundToDouble() ? widget.item.price.toStringAsFixed(0) : widget.item.price.toStringAsFixed(2)}',
+                            maxLines: 1,
+                            style: GoogleFonts.outfit(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: cs.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Tooltip(
+                        message: buttonText,
+                        child: Material(
+                          color: cs.primary,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: add,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(buttonIcon, size: 18, color: cs.onPrimary),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

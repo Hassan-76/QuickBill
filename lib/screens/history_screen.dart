@@ -100,7 +100,7 @@ class HistoryScreen extends StatelessWidget {
                           title: 'Orders',
                           value: '${summary['count']}',
                           icon: Icons.receipt_long,
-                          color: Colors.blue.shade700,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -108,8 +108,8 @@ class HistoryScreen extends StatelessWidget {
                         child: _SummaryCard(
                           title: 'Revenue',
                           value: '$currencySymbol${(summary['revenue'] as double).toStringAsFixed(2)}',
-                          icon: Icons.attach_money,
-                          color: Colors.green.shade700,
+                          icon: Icons.payments_outlined,
+                          color: Colors.green.shade500,
                         ),
                       ),
                     ],
@@ -213,22 +213,37 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 28),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: GoogleFonts.inter(fontSize: 12, color: color)),
-              Text(value, style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.w700, color: color)),
+              Text(title,
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: cs.onSurfaceVariant)),
+              const SizedBox(height: 2),
+              Text(value,
+                  style: GoogleFonts.outfit(
+                      fontSize: 22, fontWeight: FontWeight.w700)),
             ],
           ),
         ],
