@@ -332,6 +332,24 @@ class KitchenRepository {
 
   // -------------------------------------------------------------------------
 
+  /// Records [amount] thrown away. Subtracts from the stock as it is in the
+  /// database right now, so a sale saved meanwhile isn't overwritten.
+  static Future<void> recordWaste(String id, double amount,
+      {String note = ''}) async {
+    if (amount <= 0) throw ArgumentError('Amount must be more than 0');
+    final db = await _db;
+    await db.transaction((txn) async {
+      final ing = await _get(txn, id);
+      final now = DateTime.now().toIso8601String();
+      final newStock = ing.currentStock - amount;
+      await txn.update('ingredients',
+          {'current_stock': newStock, 'updated_at': now},
+          where: 'id = ?', whereArgs: [id]);
+      await _ledger(txn, id, 'waste', -amount, ing.currentStock, newStock,
+          note.isNotEmpty ? note : 'Wasted ${_fmt(amount)} ${ing.unit}', now);
+    });
+  }
+
   static Future<Ingredient> _get(DatabaseExecutor ex, String id) async {
     final rows = await ex.query('ingredients', where: 'id = ?', whereArgs: [id]);
     if (rows.isEmpty) throw ArgumentError('Unknown ingredient $id');

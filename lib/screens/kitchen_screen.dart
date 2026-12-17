@@ -431,18 +431,22 @@ class _IngredientsTabState extends State<IngredientsTab> {
     );
     if (ok != true || !context.mounted) return;
     final v = _parse(ctrl.text);
-    if (v == null || v < 0) {
-      _snack(context, 'Enter a number (0 or more).', error: true);
+    if (v == null || v < 0 || (waste && v == 0)) {
+      _snack(
+          context,
+          waste
+              ? 'Enter the amount thrown away (more than 0).'
+              : 'Enter a number (0 or more).',
+          error: true);
       return;
     }
     try {
-      await kitchen.adjust(ing.id, waste ? ing.currentStock - v : v,
-          type: type,
-          note: note.text.trim().isNotEmpty
-              ? note.text.trim()
-              : waste
-                  ? 'Wasted ${fmtQty(v)} ${ing.unit}'
-                  : '');
+      final noteText = note.text.trim();
+      if (waste) {
+        await kitchen.recordWaste(ing.id, v, note: noteText);
+      } else {
+        await kitchen.adjust(ing.id, v, type: type, note: noteText);
+      }
     } catch (e) {
       if (context.mounted) _snack(context, _errorText(e), error: true);
     }

@@ -115,10 +115,14 @@ class Facts {
 
   double marginPct(String id) => (price(id) - unitCost(id)) / price(id) * 100;
 
+  /// After discounts: each order's discount is shared across its lines in
+  /// proportion to their value, the same way the app's tool counts it.
   double grossProfit(DateTime a, DateTime b) {
     var p = 0.0;
     for (final o in between(a, b)) {
-      o.lines.forEach((id, q) => p += (price(id) - unitCost(id)) * q);
+      final sub = subtotal(o);
+      final keep = sub > 0 ? 1 - (o.discount / sub).clamp(0.0, 1.0) : 1.0;
+      o.lines.forEach((id, q) => p += (price(id) * keep - unitCost(id)) * q);
     }
     return p;
   }

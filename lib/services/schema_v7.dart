@@ -225,22 +225,33 @@ Future<void> backfillOrderItems(DatabaseExecutor db) async {
     WHERE id NOT IN (SELECT DISTINCT order_id FROM order_items)
   ''');
   for (final o in orders) {
+    // Parse every line first and insert only when all of them parsed, so an
+    // order is never left half-copied (the NOT IN guard would then skip it).
+    final List<Map<String, Object?>> rows;
     try {
       final lines = jsonDecode(o['items_json'] as String) as List;
-      for (final l in lines) {
-        final qty = (l['quantity'] as num).toInt();
-        final price = (l['price'] as num).toDouble();
-        await db.insert('order_items', {
-          'order_id': o['id'],
-          'menu_item_id': l['id'].toString(),
-          'name': l['name'],
-          'category': l['category'] ?? '',
-          'item_type': l['itemType'] ?? MenuItemType.dish,
-          'quantity': qty,
-          'unit_price': price,
-          'unit_cost': null,
-          'line_total': price * qty,
-        });
+      rows = [
+        for (final l in lines)
+          {
+            'order_id': o['id'],
+            'menu_item_id': l['id'].toString(),
+            'name': l['name'],
+            'category': l['category'] ?? '',
+            'item_type': l['itemType'] ?? MenuItemType.dish,
+            'quantity': (l['quantity'] as num).toInt(),
+            'unit_price': (l['price'] as num).toDouble(),
+            'unit_cost': null,
+            'line_total':
+                (l['price'] as num).toDouble() * (l['quantity'] as num).toInt(),
+          },
+      ];
+    } catch (e) {
+      debugPrint('order_items backfill skipped order ${o['id']}: $e');
+      continue;
+    }
+    try {
+      for (final row in rows) {
+        await db.insert('order_items', row);
       }
     } catch (e) {
       debugPrint('order_items backfill skipped order ${o['id']}: $e');

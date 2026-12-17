@@ -54,16 +54,23 @@ class ReceiptProvider with ChangeNotifier {
     return saved;
   }
 
+  /// Bumped on every search so a slow, older result can't overwrite a newer
+  /// one (or bring results back after the box was cleared).
+  int _searchSeq = 0;
+
   Future<void> search(String query) async {
+    final seq = ++_searchSeq;
     if (query.isEmpty) {
       _isSearching = false;
       _searchResults = [];
       notifyListeners();
       return;
     }
-    
+
+    final results = await DatabaseHelper.instance.searchReceipts(query);
+    if (seq != _searchSeq) return;
     _isSearching = true;
-    _searchResults = await DatabaseHelper.instance.searchReceipts(query);
+    _searchResults = results;
     notifyListeners();
   }
 }

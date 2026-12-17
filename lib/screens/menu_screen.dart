@@ -80,27 +80,33 @@ class _MenuContentState extends State<_MenuContent> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final cat in widget.categories)
-                        _CategoryChip(
-                          label: cat,
-                          count: widget.menuProvider.itemsByCategory(cat).length,
-                          selected: q.isEmpty && cat == _selectedCategory,
-                          onTap: () => setState(() {
-                            _selectedCategory = cat;
-                            _search.clear();
-                            _query = '';
-                          }),
-                        ),
-                    ],
+                  // A chip never gets wider than the space it has, so a long
+                  // category name is cut with "…" instead of overflowing.
+                  child: LayoutBuilder(
+                    builder: (context, box) => Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final cat in widget.categories)
+                          _CategoryChip(
+                            label: cat,
+                            count: widget.menuProvider.itemsByCategory(cat).length,
+                            selected: q.isEmpty && cat == _selectedCategory,
+                            maxWidth: box.maxWidth,
+                            onTap: () => setState(() {
+                              _selectedCategory = cat;
+                              _search.clear();
+                              _query = '';
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
                 SizedBox(
-                  width: 240,
+                  // Narrower on small windows so the chips keep their room.
+                  width: MediaQuery.sizeOf(context).width < 1100 ? 180 : 240,
                   child: TextField(
                     key: const Key('menuSearch'),
                     controller: _search,
@@ -195,12 +201,14 @@ class _CategoryChip extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onTap,
+    this.maxWidth = double.infinity,
   });
 
   final String label;
   final int count;
   final bool selected;
   final VoidCallback onTap;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +220,9 @@ class _CategoryChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       side: BorderSide(color: selected ? hue : cs.outlineVariant),
     );
-    return AnimatedContainer(
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
@@ -240,11 +250,15 @@ class _CategoryChip extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                 ],
-                Text(label,
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
                     style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: fg)),
+                        color: fg))),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
@@ -262,6 +276,7 @@ class _CategoryChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

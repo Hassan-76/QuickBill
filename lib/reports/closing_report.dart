@@ -46,7 +46,10 @@ class ClosingReport {
   /// start keeps such a line in reading order, in the app and in WhatsApp.
   @visibleForTesting
   static String markLtrLines(String text) {
-    final urduLetter = RegExp(r'[\u0600-\u06FF]');
+    // Arabic, Arabic Supplement, and the Arabic presentation forms that
+    // some keyboards and fonts produce for Urdu.
+    final urduLetter =
+        RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFC]');
     return text
         .split('\n')
         .map((line) => line.trim().isEmpty || urduLetter.hasMatch(line) ? line : '\u200E$line')

@@ -234,6 +234,11 @@ class _BillScreenState extends State<BillScreen> {
                                   final address = await DatabaseHelper.instance
                                       .getAddressForContact(val);
                                   if (!context.mounted) return;
+                                  // Only delivery orders keep an address, so
+                                  // don't attach one to dine-in or takeaway.
+                                  if (cart.orderType != OrderType.delivery) {
+                                    return;
+                                  }
                                   if (address != null && address.isNotEmpty) {
                                     _customerAddressController.text = address;
                                     cart.setCustomerAddress(address);
@@ -445,7 +450,8 @@ class _BillScreenState extends State<BillScreen> {
 
                               // Stock never blocks a sale (ADR-002). Warn, then carry on.
                               final stockWarning = stockWarningText(stockShortfalls(
-                                  cart.items, inventoryProvider.getItemByMenuItemId));
+                                  cart.items, inventoryProvider.getItemByMenuItemId,
+                                  dealParts: context.read<KitchenProvider>().dealFor));
                               if (stockWarning != null) {
                                 ScaffoldMessenger.of(context)
                                   ..clearSnackBars()
@@ -460,7 +466,7 @@ class _BillScreenState extends State<BillScreen> {
                               }
 
                               setState(() => _isPlacingOrder = true);
-                              final Receipt receipt;
+                              Receipt receipt;
                               try {
                                 // Extra license check point #2 — before saving a bill
                                 final licStatus = await LicenseService()
@@ -474,16 +480,44 @@ class _BillScreenState extends State<BillScreen> {
                                 }
                                 // One transaction: order, order lines, dish
                                 // stock and ingredient stock (ADR-006).
-                                receipt = await receiptProvider.placeOrder(
-                                  cart.generateReceipt(),
-                                );
-                                await inventoryProvider.loadInventory();
-                                if (context.mounted) {
-                                  await context.read<KitchenProvider>().reload();
-                                  if (context.mounted) context.read<PairingProvider>().refreshIfStale();
+                                try {
+                                  receipt = await receiptProvider.placeOrder(
+                                    cart.generateReceipt(),
+                                  );
+                                } catch (e) {
+                                  // The transaction rolled back: no order, no
+                                  // stock change. Keep the cart so the cashier
+                                  // can try again.
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context)
+                                      ..clearSnackBars()
+                                      ..showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Bill NOT saved, stock unchanged. '
+                                            'Please try again. ($e)',
+                                          ),
+                                          backgroundColor: Colors.red.shade700,
+                                          behavior: SnackBarBehavior.floating,
+                                          duration: const Duration(seconds: 8),
+                                        ),
+                                      );
+                                  }
+                                  return;
                                 }
                                 // Empty the cart so going back can't re-submit it.
                                 cart.clearCart();
+                                // The bill is saved. A failed screen refresh
+                                // must not hide that from the cashier.
+                                try {
+                                  await inventoryProvider.loadInventory();
+                                  if (context.mounted) {
+                                    await context.read<KitchenProvider>().reload();
+                                    if (context.mounted) context.read<PairingProvider>().refreshIfStale();
+                                  }
+                                } catch (e) {
+                                  debugPrint('Refresh after checkout failed: $e');
+                                }
                               } finally {
                                 if (mounted) {
                                   setState(() => _isPlacingOrder = false);

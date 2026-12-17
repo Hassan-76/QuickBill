@@ -288,20 +288,31 @@ class _Clock extends StatefulWidget {
 class _ClockState extends State<_Clock> {
   static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  late Timer _timer;
+  Timer? _timer;
   DateTime _now = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+    _scheduleTick();
+  }
+
+  /// Wakes just after each minute starts, so the time (and the date at
+  /// midnight) changes when it should, not up to 20 s late.
+  void _scheduleTick() {
+    final now = DateTime.now();
+    final untilNextMinute = Duration(
+        milliseconds: 60000 - (now.second * 1000 + now.millisecond) + 50);
+    _timer = Timer(untilNextMinute, () {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      _scheduleTick();
     });
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 

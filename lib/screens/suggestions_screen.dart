@@ -66,12 +66,28 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     setState(() => _working = true);
     try {
       if (!await widget.confirmPin(context)) return;
-      final result = await SuggestionRepository.approve(s.id);
+      final SuggestionCheck result;
+      try {
+        result = await SuggestionRepository.approve(s.id);
+      } catch (e) {
+        // The transaction rolled back, so nothing changed.
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Not applied, nothing changed: $e'),
+          backgroundColor: Colors.red.shade700,
+        ));
+        await _load();
+        return;
+      }
       if (!mounted) return;
       if (result.ok) {
-        await context.read<MenuProvider>().reload();
-        if (mounted) await context.read<KitchenProvider>().reload();
-        if (mounted) await context.read<InventoryProvider>().loadInventory();
+        try {
+          await context.read<MenuProvider>().reload();
+          if (mounted) await context.read<KitchenProvider>().reload();
+          if (mounted) await context.read<InventoryProvider>().loadInventory();
+        } catch (e) {
+          debugPrint('Refresh after approval failed: $e');
+        }
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

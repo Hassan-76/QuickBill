@@ -11,7 +11,9 @@ let cached: ChatDeps | undefined;
  */
 export function productionDeps(): ChatDeps {
   if (cached) return cached;
-  const client = new Anthropic({ timeout: 55_000, maxRetries: 1 });
+  // No SDK retry: a retry after a slow first try would run past Vercel's 60 s
+  // maxDuration and the app would get an HTML 504 instead of a clear error.
+  const client = new Anthropic({ timeout: 55_000, maxRetries: 0 });
   cached = {
     config: configFromEnv(),
     store: storeFromEnv(),

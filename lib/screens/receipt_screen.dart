@@ -248,7 +248,8 @@ class ReceiptScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: QrImageView(
-                              data: receiptText,
+                              data: receiptQrPayload(receipt, currencySymbol,
+                                  restaurantName: _displayRestaurantName),
                               version: QrVersions.auto,
                               size: 160.0,
                             ),
@@ -308,15 +309,28 @@ class ReceiptScreen extends StatelessWidget {
                                 .pushNamedAndRemoveUntil('/activate', (r) => false);
                             return;
                           }
-                          final doc = await buildReceiptPdf(receipt,
-                              paperWidth, currencySymbol,
-                              showQrCode: settings.showQrCode,
-                              restaurantName: _displayRestaurantName);
-                          await Printing.layoutPdf(
-                              format: paperWidth == 80
-                                  ? PdfPageFormat.roll80
-                                  : PdfPageFormat.roll57,
-                              onLayout: (_) => doc.save());
+                          try {
+                            final doc = await buildReceiptPdf(receipt,
+                                paperWidth, currencySymbol,
+                                showQrCode: settings.showQrCode,
+                                restaurantName: _displayRestaurantName);
+                            await Printing.layoutPdf(
+                                format: paperWidth == 80
+                                    ? PdfPageFormat.roll80
+                                    : PdfPageFormat.roll57,
+                                onLayout: (_) => doc.save());
+                          } catch (e) {
+                            // The bill is already saved; only printing failed.
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                    'Could not print (the bill is saved): $e'),
+                                backgroundColor: Colors.red.shade700,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
                         },
                         icon: const Icon(Icons.print, size: 18),
                         label: Text('Print',

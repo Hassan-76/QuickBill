@@ -102,6 +102,11 @@ class KitchenProvider with ChangeNotifier {
     await reload();
   }
 
+  Future<void> recordWaste(String id, double amount, {String note = ''}) async {
+    await KitchenRepository.recordWaste(id, amount, note: note);
+    await reload();
+  }
+
   Future<void> setRecipe(String menuItemId, Map<String, double> lines) async {
     await KitchenRepository.setRecipe(menuItemId, lines);
     await reload();

@@ -84,6 +84,7 @@ class Assistant {
     required this.context,
     this.maxSteps = 8,
     this.maxHistoryMessages = 40,
+    this.maxHistoryBytes = 200 * 1024,
   });
 
   final AiClient client;
@@ -92,6 +93,10 @@ class Assistant {
   final AssistantContext Function() context;
   final int maxSteps;
   final int maxHistoryMessages;
+
+  /// Start a fresh conversation once the stored history passes this many
+  /// bytes of JSON, so a request stays under the server's 256 KB limit.
+  final int maxHistoryBytes;
 
   /// Raw API messages. Assistant content is kept exactly as received
   /// (thinking and fallback blocks included); the API requires that.
@@ -107,7 +112,9 @@ class Assistant {
     _context = null;
   }
 
-  Future<AssistantReply> ask(String question) async {
+  Future<AssistantReply> ask(String question) => _ask(question, allowRetry: true);
+
+  Future<AssistantReply> _ask(String question, {required bool allowRetry}) async {
     final q = question.trim();
     if (q.isEmpty) return AssistantReply(text: 'Type a question first.', errorCode: 'empty');
     final started = DateTime.now();
@@ -117,7 +124,14 @@ class Assistant {
           'The AI assistant needs an activated licence on this computer.');
     }
     if (_messages.length >= maxHistoryMessages) reset();
-    _context ??= context().toJson();
+    if (_messages.isNotEmpty &&
+        utf8.encode(jsonEncode(_messages)).length > maxHistoryBytes) {
+      reset();
+    }
+    final fresh = context().toJson();
+    // Past midnight "today" must move on. A new context costs one cache miss.
+    if (_context != null && _context!['today'] != fresh['today']) _context = null;
+    _context ??= fresh;
 
     final turnStart = _messages.length;
     _messages.add({'role': 'user', 'content': q});
@@ -144,7 +158,16 @@ class Assistant {
         if (status != 200) {
           _rollback(turnStart);
           final err = (body['error'] as Map?) ?? const {};
-          return _fail(q, started, (err['code'] as String?) ?? 'http_$status',
+          final code = err['code'] as String?;
+          // The history grew too big for the server: start over with just
+          // this question instead of failing every later one.
+          if (allowRetry &&
+              turnStart > 0 &&
+              (code == 'too_large' || code == 'conversation_too_long')) {
+            reset();
+            return _ask(q, allowRetry: false);
+          }
+          return _fail(q, started, code ?? 'http_$status',
               (err['message'] as String?) ?? 'The AI server returned an error ($status).',
               tools: used, steps: steps, cost: cost, tokens: tokens, model: model);
         }
