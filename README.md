@@ -1,191 +1,109 @@
-# QuickBill POS
+# QuickBill Restaurant
 
-A modern, fast, and completely offline Point of Sale (POS) and Restaurant Billing System built with **Flutter (Windows Desktop)** and **SQLite**. 
+An **offline point-of-sale app for small restaurants and cafés**, built with Flutter for Windows. An **optional AI assistant** is planned that helps the owner run the business: it answers questions about sales, suggests deals and plans prep, and never touches billing.
 
-Designed for restaurants, cafes, and retail eateries, this application requires **no internet connection**, **no external servers**, and **no monthly cloud subscriptions**. It comes with an embedded, machine-locked **Ed25519 digital signature licensing system** to safeguard software distribution.
+QuickBill already runs in a real fragrance store. This repository is the restaurant edition, built as a forward-deployed-engineering portfolio project. The customer discovery, scope, architecture, AI design, evaluation and pilot are all documented below.
 
----
+> **Status:** Phase 1 (restaurant basics) is in progress. The AI layer comes in Phases 3–5. See the [plan](docs/01-discovery.md#proposed-plan) and the [CHANGELOG](CHANGELOG.md).
+>
+> *Screenshot coming once the restaurant UI is finished.*
 
-## 🚀 Key Features
+## Ground rules
 
-### 1. 📋 Billing & Point of Sale
-* **Intuitive Ordering Interface:** Visual category chips, dynamic item grids, and lightning-fast search for instant order building.
-* **Smart Cart & Calculation:** Automatic real-time calculations for subtotal, taxes, service charges, and discounts.
-* **Multiple Order Types:**
-  * **Dine-in:** Table assignment.
-  * **Takeaway:** Fast customer checkout.
-  * **Delivery:** Customer name, phone number, and delivery address tracking (with intelligent auto-fill for returning customer phone numbers).
-* **Payment Methods:** Support for Cash, Card, and digital payment methods.
+1. **Billing never depends on AI or the internet.** With no connection, the till works fully and the AI features show an offline state.
+2. **No API key in the app.** The app talks to a small server we own, and only the server calls Claude.
+3. **Customer names, phone numbers and addresses never leave the PC.**
+4. **Numbers come from code, not the model.** The AI explains figures returned by database tools and never invents them.
+5. **The AI never changes data.** It creates suggestions, and the owner approves each one with the admin PIN.
+6. **Not everything needs an LLM.** Plain code is used where it's enough, for example the "often ordered with" counter suggestions.
 
-### 2. 🧾 Professional Receipts & Thermal Printing
-* **Dynamic PDF Generation:** Pixel-perfect receipts sized dynamically for standard thermal receipt printers.
-* **Paper Width Toggle:** Instant switching between **80mm** (standard) and **58mm** (compact) roll sizes.
-* **Digital QR Code:** On-receipt QR code containing full itemized receipt breakdown for smartphone scanning.
-* **Print & Share:** Direct Windows print dispatch (`printing` package) and digital receipt sharing.
+## Features today
 
-### 3. 🍕 Full Menu & Products Customization
-* **Add Products:** Add custom products with a custom name, price, and category directly inside the app.
-* **Edit Products:** Easily update item names, adjust prices, or reassign categories at any time.
-* **Remove Products:** Delete obsolete items with safety confirmation dialogs.
-* **Custom Categories:** Create and delete custom menu categories (e.g., *Starters*, *Main Course*, *Deals*, *Beverages*, *Desserts*).
-* **Inline Quick-Price Editor:** Fast in-grid price modifications with a single Enter press or bulk-confirm floating action button.
-* **Factory Reset:** Revert back to starter default items at any time.
+- **Fast counter billing:** a category grid with search and a cart with tax, service charge and discount.
+- **Order types:** **Dine-in with table selection**, Takeaway and Delivery, the last with a delivery address that auto-fills for returning customers.
+- **Payments:** Cash, Card and Online transfer (JazzCash, Easypaisa, Raast, bank).
+- **Thermal receipts:** 80mm and 58mm PDFs with an optional QR code, which can be printed or shared.
+- **History:** orders by day with a daily summary and search.
+- **Menu management:** a restaurant starter menu (burgers, biryani, karahi, rolls, drinks, deals) that can be fully edited.
+- **Inventory:** stock levels, restocking, low-stock alerts and a history of stock changes.
+- **Security:** an admin PIN (SHA-256 hashed, locks after 5 wrong tries) and a machine-locked Ed25519 licence.
+- **Fully offline:** SQLite storage and bundled fonts. Nothing is downloaded at runtime.
 
-### 4. 📊 Sales History & Analytics
-* **Daily Revenue Summary:** Real-time metrics tracking total daily revenue, completed order count, and average order value.
-* **Calendar Date Picker:** Seamlessly browse sales history by date with quick navigation.
-* **Receipt Lookup:** Search historical orders by Receipt ID, Customer Name, or Phone Number.
-* **Local SQLite Engine:** High-performance, embedded database (`orders` table in `quickbill.db`) capable of storing years of sales history with zero lag.
+## Run it
 
-### 5. ⚙️ Administrative Security
-* **Admin PIN Protection:** Protect sensitive operations (Manage Tab, changing prices, viewing past revenue) with a secure 4–6 digit PIN (SHA-256 hashed).
-* **Persistent Preferences:** Tax rates, service charges, paper width, theme mode (Light / Dark / System), and currency symbol (e.g., `Rs.` or `$`) remain permanently saved.
+You need Flutter (stable) and Visual Studio with the "Desktop development with C++" workload.
 
----
-
-## 🔒 Offline Machine-Locked Licensing System
-
-The application features a secure, hardware-bound licensing architecture requiring **zero internet connection**:
-
-```
-+-------------------------------------------------------------------------+
-|                              HOW IT WORKS                               |
-|                                                                         |
-|  1. Customer PC generates Machine Code:                                 |
-|     SHA256(SALT + Windows Device ID) -> AAAAA-BBBBB-CCCCC-DDDDD         |
-|                                                                         |
-|  2. Owner signs Machine Code using keygen CLI on Developer PC:          |
-|     Payload: {"m": "<Machine-Code>", "r": "<Name>"}                     |
-|     Signature: Ed25519 digital signature over payload                   |
-|     License: base64(payload) . base64(signature)                        |
-|                                                                         |
-|  3. Customer pastes License into App:                                   |
-|     App verifies signature with embedded Public Key & hardware ID.      |
-|     Valid -> Permanently unlocked to license.key                        |
-+-------------------------------------------------------------------------+
+```powershell
+flutter pub get
 ```
 
-### Key Security Highlights:
-* **Asymmetric Cryptography:** Uses **Ed25519** digital signatures. The private signing key (`private.key`) **never leaves your development computer**.
-* **Hardware Binding:** Locks to the Windows machine GUID (`device_info_plus`), preventing customers from copying the installation folder to other PCs.
-* **Anti-Tampering Checkpoints:** License validity is verified at startup and continuously guarded across critical business flows (e.g., generating receipts, printing, and opening administrative menus).
-* **Developer Bypass:** Guarded strictly by `kDebugMode` during local development without bypassing release binaries.
-
----
-
-## 🛠️ Developer & Licensing CLI Guide
-
-The repository includes a private command-line signing tool located at `tool/keygen.dart`. **Never ship `tool/` or `private.key` to customers.**
-
-### Step 1: Initialize Your Signing Keys (Run Once)
-```bash
-dart run tool/keygen.dart init
-```
-* Generates `private.key` in your project root (automatically excluded by `.gitignore`).
-* Outputs your public key in base64. Ensure this public key is set in `lib/license_service.dart`:
-  ```dart
-  const kPublicKeyBase64 = 'YOUR_GENERATED_PUBLIC_KEY_BASE64';
-  ```
-
-### Step 2: Sign a Customer License
-When a customer launches the app and provides their Machine Code (e.g. `C2BA8-53CAE-EFC87-89E47`):
-
-```bash
-# Permanent License:
-dart run tool/keygen.dart sign <MACHINE-CODE> "QuickBill POS"
-
-# Or Expiring / Trial License (YYYY-MM-DD):
-dart run tool/keygen.dart sign <MACHINE-CODE> "QuickBill POS" 2026-12-31
-```
-Send the outputted license string to the customer.
-
----
-
-## 🏗️ Project Architecture
-
-```text
-lib/
-├── activation_screen.dart       # Hardware activation & license input screen
-├── license_service.dart         # Ed25519 verification & machine code generator
-├── main.dart                    # Startup gating, routing, theme initialization
-├── models/
-│   ├── cart_item.dart           # Active cart item model with quantity
-│   ├── menu_item.dart           # Menu item model (name, price, category)
-│   └── receipt.dart             # Complete receipt and order data model
-├── providers/
-│   ├── cart_provider.dart       # Order cart state & calculations
-│   ├── menu_provider.dart       # Persistent menu items and category CRUD
-│   ├── receipt_provider.dart    # SQLite order operations & daily summaries
-│   └── settings_provider.dart   # App settings (Currency, Tax, Theme, Paper)
-├── screens/
-│   ├── app_shell.dart           # Responsive navigation rail & layout shell
-│   ├── bill_screen.dart         # Checkout, customer details, & bill generation
-│   ├── cart_screen.dart         # Mobile-responsive cart view
-│   ├── history_screen.dart      # Past orders, search, and daily summary
-│   ├── manage_menu_screen.dart  # Menu customization & admin settings
-│   ├── menu_screen.dart         # Main POS product catalog
-│   └── receipt_screen.dart      # Receipt preview, print, and share
-├── services/
-│   ├── database_helper.dart     # SQLite database service (orders table)
-│   └── pin_service.dart         # SHA-256 encrypted Admin PIN service
-└── widgets/
-    ├── menu_item_card.dart      # Interactive POS catalog card
-    ├── order_panel.dart         # Persistent sidebar checkout panel
-    ├── pin_dialog.dart          # PIN entry and setup dialog
-    └── receipt_pdf.dart         # Dynamic thermal receipt PDF builder
-tool/
-└── keygen.dart                  # Private offline license generator CLI
-test/
-├── license_test.dart            # Unit tests for Ed25519 licensing rules
-└── menu_customization_test.dart # Unit tests for menu CRUD and persistence
+```powershell
+flutter run -d windows
 ```
 
----
+Debug builds skip the licence check. Release builds need a licence; see [Issuing licences](docs/07-runbook.md#issuing-licences).
 
-## 📦 Building and Packaging for Customers
+### Check it
 
-### 1. Run Unit Tests & Linter
-Ensure everything is clean before compiling:
-```bash
+```powershell
 flutter analyze
+```
+
+```powershell
 flutter test
 ```
 
-### 2. Compile Native Windows Release
-Compile native, optimized, and obfuscated Windows executables:
-```bash
-flutter build windows --release --obfuscate --split-debug-info=build/symbols
-```
-
-### 3. Package the Build
-The compiled binaries are located in:
-```text
-build\windows\x64\runner\Release\
-```
-
-Zip the contents of this folder or package it with an installer (like Inno Setup):
 ```powershell
-Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\QuickBillPOS.zip" -Force
+flutter build windows --release
 ```
 
-> **Important:** Never include `tool/` or `private.key` in customer packages. Only send the contents of the `Release` folder.
+The server (`server/`) and the evaluation suite (`evals/`) will be added in Phases 3 and 5, with their own run instructions.
 
----
+## Where data is stored (Windows)
 
-## 💾 Data Storage Locations (Windows)
+| What | Where |
+|---|---|
+| Orders, inventory, stock history | `%APPDATA%\QuickBill\QuickBill Restaurant\databases\quickbill.db` |
+| Menu, settings, PIN | `%APPDATA%\QuickBill\QuickBill Restaurant\shared_preferences.json` |
+| Licence | `%APPDATA%\QuickBill\QuickBill Restaurant\license.key` |
 
-* **Sales History Database:** SQLite database stored locally in:
-  ```text
-  <App Folder>\.dart_tool\sqflite_common_ffi\databases\quickbill.db
-  ```
-  *(To back up sales data, simply back up `quickbill.db`).*
-* **License File:** Stored in the Windows Application Support Directory:
-  ```text
-  %APPDATA%\com.example\quickbill\license.key
-  ```
-* **Custom Menu & App Settings:** Persisted locally via `SharedPreferences`.
+To back up sales, copy `quickbill.db`. These paths are separate from the original QuickBill app, so both can be installed on the same PC ([ADR-001](docs/adr/001-separate-copy.md)).
 
----
+## Documentation
 
-## 📄 License
-Proprietary software. All rights reserved.
+| Doc | What's in it |
+|---|---|
+| [01 — Discovery](docs/01-discovery.md) | The customer, their day, pain points, success measures; what the codebase does today and what has to change |
+| 02 — Scope | *(Phase 2)* What we're building and deliberately not building |
+| 03 — Architecture | *(Phase 2)* System diagram, data model, data flow |
+| [ADRs](docs/adr/) | One record per important decision |
+| 04 — AI design | *(Phase 4)* System prompt, tools, guardrails, failure modes |
+| 05 — Evaluation | *(Phase 5)* Method, test data, metrics, results per run |
+| 06 — Security & privacy | *(Phase 3)* What leaves the PC, threat model, protections |
+| [07 — Runbook](docs/07-runbook.md) | Install, licences, deployment, rollback, offline checklist |
+| 08 — Pilot log | *(Phase 6)* Notes from a real restaurant |
+| 09 — Case study | *(End)* The portfolio write-up |
+
+## Project layout
+
+```text
+lib/
+├── main.dart                 # Startup: DB location, offline fonts, licence gate, theme
+├── license_service.dart      # Machine code + Ed25519 licence verification
+├── data/default_menu.dart    # Restaurant starter menu (single source)
+├── models/                   # MenuItem, CartItem, Receipt, order options, inventory
+├── providers/                # Menu, Cart, Receipt, Settings, Inventory (ChangeNotifier)
+├── screens/                  # Menu, bill, receipt, history, inventory, manage menu
+├── services/                 # DatabaseHelper (SQLite), PinService
+├── utils/                    # RestaurantTheme, menu icons
+└── widgets/                  # Order panel, order type selector, receipt PDF, PIN dialog
+assets/google_fonts/          # Bundled Inter, Outfit, Roboto Mono (+ OFL licences)
+docs/                         # FDE-style engagement docs and ADRs
+tool/installer.iss            # Inno Setup installer script
+```
+
+The licence keygen and the private signing key are **not** in this repository. They stay with the original QuickBill project.
+
+## Licence
+
+Proprietary software. All rights reserved. The bundled fonts are under the SIL Open Font License (see `assets/google_fonts/`).

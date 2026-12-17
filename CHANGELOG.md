@@ -12,8 +12,24 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 - Own licence salt. Licences issued for the original QuickBill no longer unlock this edition (new test in `test/license_test.dart`).
 - The SQLite database is now stored in the app-support folder (`...\databases\quickbill.db`) instead of the working directory.
 
+#### Restaurant look and menu
+- Chilli red and saffron restaurant theme (`lib/utils/restaurant_theme.dart`) in place of the rose gold perfume theme. Perfume wording is gone from screens, receipts and PDFs.
+- Restaurant starter menu: 26 items across Burgers, Biryani & Rice, Karahi & BBQ, Rolls & Sides, Drinks and Deals, from one shared list (`lib/data/default_menu.dart`). The two duplicated catalogs are gone. `catalog_version` 3 replaces any older catalog.
+- Food icons for menu items.
+- **Fonts are bundled** (Inter, Outfit, Roboto Mono, with OFL licences) and runtime downloading is off. Before this, the app fetched its fonts from the internet on first launch.
+
+#### Order types and payments
+- **Dine-in with a table picker**, Takeaway and Delivery, in one shared selector on the order panel, cart and bill screens. Checkout refuses a dine-in order with no table. Receipts, PDFs, QR codes and history show "Table N".
+- Settings: number of dine-in tables (default 12).
+- New payment method: **Online transfer** (JazzCash, Easypaisa, Raast, bank).
+- New orders default to cash takeaway.
+
+#### Docs
+- README rewritten for the restaurant edition. CLAUDE.md updated.
+
 #### Worth porting to the original QuickBill
 - The database location fix above. The original still stores `quickbill.db` under `<working dir>\.dart_tool\sqflite_common_ffi\databases\`.
+- Bundled fonts. The original also downloads Inter and Outfit at runtime, so a PC that has never been online shows fallback fonts.
 
 ### Phase 0 — discovery and setup
 - Imported from QuickBill at commit `045f1fd`, without `private.key`, build output or the keygen.
