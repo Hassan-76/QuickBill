@@ -46,13 +46,57 @@ The keygen needed no change, because it signs whatever machine code it is given.
 
 The saved licence is stored at `%APPDATA%\QuickBill\QuickBill Restaurant\license.key`.
 
-### Licences and the AI server (Phase 3)
+### Licences and the AI server
 
-The server will receive the app's licence string, verify the signature with the same public key, and use `m` (the machine code) as the identity for the revocation list and the daily limits.
+The server verifies the app's licence string with the same public key and uses `m` (the machine code) as the identity for the revocation list and daily limits. It can't see the device ID, so a copied licence string works elsewhere until revoked; copies share the original's daily limit. Full threat model: [06-security-privacy](06-security-privacy.md).
 
-A known limit is that the server can't see the device ID, so a copied licence string could be used from somewhere else. The protections are:
-- per-machine daily limits
-- a revocation list
-- logging that shows unusual use
+## AI server (`server/`)
 
-The full threat model will be in [06-security-privacy.md](06-security-privacy.md).
+A small TypeScript service on Vercel's free tier. It is the only place the Claude API key exists. Billing never depends on it.
+
+### Run it locally
+
+```powershell
+Set-Location D:\Projects\quickbill-restaurant\server
+npm install
+npm test
+npm run typecheck
+```
+
+For Claude credentials, sign in once with `ant auth login` (a Claude Console account, separate from claude.ai; no key to copy), or put `ANTHROPIC_API_KEY=...` in `server\.env` yourself (copy `.env.example`; `.env` is gitignored). Then:
+
+```powershell
+npm run dev
+```
+
+The server listens on `http://localhost:8787` (`/api/health`, `/api/chat`). `npm run dev` binds to 127.0.0.1 only.
+
+### Deploy to Vercel (first time)
+
+1. Create a Vercel project from the repository with **Root Directory** = `server`. No build command is needed.
+2. Project Settings → Environment Variables (Production): `ANTHROPIC_API_KEY` (create it in the Claude Console under the organization that should be billed), optionally `AI_MODEL`, `AI_EFFORT`, `DAILY_LIMIT_PER_MACHINE`, `DAILY_LIMIT_GLOBAL`, `REVOKED_MACHINES`.
+3. Storage → add **Upstash Redis** (free tier) to the project. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`; without them, daily limits are only per instance.
+4. Deploy, then open `https://<project>.vercel.app/api/health`. Expect `"ok": true` and `"shared_limits": true`.
+5. In the Claude Console, set a monthly spend limit for the organization.
+
+### Day-to-day
+
+| Task | How |
+|---|---|
+| Turn off AI for one shop | Add its machine code to `REVOKED_MACHINES` (comma separated) and redeploy. |
+| Raise or lower limits | Change `DAILY_LIMIT_PER_MACHINE` / `DAILY_LIMIT_GLOBAL` and redeploy. Limits reset at 00:00 UTC (05:00 Pakistan time). |
+| Switch model | Set `AI_MODEL` to `claude-opus-5-5`, `claude-sonnet-5-5` or `claude-haiku-5-5` and redeploy. Run the evals first (Phase 5). |
+| See usage and cost | Vercel → Logs. One JSON line per request: `outcome`, hashed `machine`, `model`, `stop_reason`, tool names, token counts, `cost_usd`, `ms`. No questions or answers are logged. |
+| Rotate the API key | Create a new key in the Console, update the Vercel env var, redeploy, then delete the old key. |
+| Roll back | Vercel → Deployments → pick the previous deployment → Promote to Production. |
+
+### Error codes the app shows
+
+| Code | Status | Meaning |
+|---|---|---|
+| `missing_license`, `malformed_license`, `bad_signature`, `license_expired` | 401 | The app's licence can't be used for AI. |
+| `revoked` | 403 | AI turned off for this machine. |
+| `daily_limit`, `service_limit` | 429 | Today's limit for this machine, or for everyone, is used up. |
+| `invalid_json`, `invalid_context`, `invalid_messages`, `conversation_too_long`, `too_large` | 400/413 | App bug or tampering. |
+| `ai_busy`, `ai_unavailable`, `ai_unreachable`, `ai_rejected_request` | 502/503 | Claude API problem; try later. |
+| `server_misconfigured` | 500 | API key missing or wrong. |

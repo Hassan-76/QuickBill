@@ -4,6 +4,15 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Phase 3 — AI server
+
+- New `server/`: a TypeScript service for Vercel's free tier and the only holder of the Claude API key ([ADR-007](docs/adr/007-agent-loop-in-app-thin-server.md)). `POST /api/chat` checks the licence signature and expiry, a revocation list and per-machine and global daily limits (Upstash Redis or in-memory), validates the conversation, and calls Claude with the server's own system prompt and nine strict, read-only tool definitions. `GET /api/health` reports its setup.
+- Claude Opus 5.5 at medium effort, prompt caching on the tools + system prefix and the conversation, server-side refusal fallback on ([ADR-009](docs/adr/009-model-and-effort.md)). Every number must come from a tool ([ADR-008](docs/adr/008-numbers-from-code.md)).
+- One JSON log line per request with tokens, estimated cost and time, and a hashed machine ID. No questions, answers or licences are logged (tested).
+- 29 server tests (licence, validation, limits, error mapping, logging, tool schemas); no network needed.
+- Docs: [06-security-privacy](docs/06-security-privacy.md) (what leaves the PC, threat model, pilot checklist), runbook sections for running, deploying and operating the server.
+- Note: licences from the original QuickBill share the signing key, so the server can't tell them apart. Documented with mitigations.
+
 ### Phase 2 — kitchen data: menu in SQLite, ingredients, recipes, deals, safe orders
 
 #### Data model (DB version 7)

@@ -23,8 +23,8 @@ What QuickBill Restaurant does, what it deliberately doesn't, and where each pha
 | Dish cost and margin | Manual or recipe cost; margin per item on the Kitchen screen | 2 | Done |
 | Deals | Deals as bundles; stock and cost through their components ([ADR-005](adr/005-deals-as-bundles.md)) | 2 | Done |
 | Order integrity | One transaction per order; `order_items` with price and cost at sale time; non-overwriting IDs ([ADR-006](adr/006-order-integrity.md)) | 2 | Done |
-| Server | TypeScript on Vercel free tier: licence check, revocation, daily limit, logging without customer data | 3 | Next |
-| Ask your restaurant | Questions in English and Roman Urdu, answered from read-only DB tools | 4 | Planned |
+| Server | TypeScript on Vercel free tier: licence check, revocation, daily limit, logging without customer data ([ADR-007](adr/007-agent-loop-in-app-thin-server.md)) | 3 | Done (deploy pending the owner's Vercel and Console setup) |
+| Ask your restaurant | Questions in English and Roman Urdu, answered from read-only DB tools | 4 | Next |
 | Suggestions | Deal ideas from "ordered together" pairs, prep forecast, menu analysis, reorder list, daily closing report (WhatsApp share) | 4 | Planned |
 | Counter suggestions | "Often ordered with" at the till, plain code, offline | 4 | Planned |
 | Evals | Seeded 6-month dataset, ~60 questions, ~20 suggestion scenarios, one command | 5 | Planned |

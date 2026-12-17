@@ -1,0 +1,24 @@
+{
+  "name": "quickbill-ai-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QuickBill Restaurant's AI relay: checks the licence, applies limits, calls Claude. Holds the only API key.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --import tsx src/dev-server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

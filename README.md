@@ -81,7 +81,7 @@ To back up the menu and sales, copy `quickbill.db`. These paths are separate fro
 | [ADRs](docs/adr/) | One record per important decision |
 | 04 — AI design | *(Phase 4)* System prompt, tools, guardrails, failure modes |
 | 05 — Evaluation | *(Phase 5)* Method, test data, metrics, results per run |
-| 06 — Security & privacy | *(Phase 3)* What leaves the PC, threat model, protections |
+| [06 — Security & privacy](docs/06-security-privacy.md) | What leaves the PC, threat model, protections |
 | [07 — Runbook](docs/07-runbook.md) | Install, licences, deployment, rollback, offline checklist |
 | 08 — Pilot log | *(Phase 6)* Notes from a real restaurant |
 | 09 — Case study | *(End)* The portfolio write-up |
