@@ -40,16 +40,23 @@ class OrderTypeSelector extends StatelessWidget {
                 ? const ButtonStyle(
                     visualDensity: VisualDensity.compact,
                     padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 4)),
+                        EdgeInsets.symmetric(horizontal: 2)),
                   )
                 : null,
             segments: [
               for (final type in OrderType.all)
                 ButtonSegment<String>(
                   value: type,
-                  label: Text(type,
-                      style: GoogleFonts.inter(fontSize: compact ? 12 : 14)),
-                  icon: Icon(_icons[type], size: compact ? 16 : 20),
+                  // One line always: shrink the text rather than wrap it
+                  // ("Takeaway" wrapped in the narrow order panel).
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(type,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: GoogleFonts.inter(fontSize: compact ? 12 : 14)),
+                  ),
+                  icon: Icon(_icons[type], size: compact ? 14 : 20),
                 ),
             ],
             selected: {

@@ -56,6 +56,12 @@ void main() {
     final urdu = r.render(ReportLanguage.urdu, currency: 'Rs.');
     expect(urdu, contains('آج کا حساب'));
     expect(urdu, contains('Rs. 3,860'));
+    // Lines with no Urdu letters start with a left-to-right mark so they
+    // read in order inside the right-to-left report; Urdu lines don't.
+    final lines = urdu.split('\n');
+    expect(lines[1], startsWith('\u200E'), reason: 'date line');
+    expect(lines.first, isNot(startsWith('\u200E')), reason: 'title has Urdu');
+    expect(roman, isNot(contains('\u200E')));
   });
 
   test('never contains customer details', () async {

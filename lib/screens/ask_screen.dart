@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../ai/assistant.dart';
@@ -73,6 +74,18 @@ class _AskScreenState extends State<AskScreen> {
     'Kaunsi deal sab se zyada bikti hai?',
   ];
 
+  /// Debug builds only: a licence given at build time
+  /// (`--dart-define=AI_DEV_LICENSE=...`, from eval/make-eval-license.mjs)
+  /// so the assistant can be tried against the local dev server in eval
+  /// mode without activating. Release builds always use the saved licence.
+  static const _devLicense = String.fromEnvironment('AI_DEV_LICENSE');
+
+  static Future<String?> _licenseString() async {
+    final saved = await LicenseService().savedLicenseString();
+    if ((saved == null || saved.isEmpty) && kDebugMode && _devLicense.isNotEmpty) return _devLicense;
+    return saved;
+  }
+
   Assistant _assistantFor(SettingsProvider settings) {
     if (widget.assistantOverride != null) return widget.assistantOverride!;
     if (_assistant == null || _builtFor != settings.aiServerUrl) {
@@ -80,7 +93,7 @@ class _AskScreenState extends State<AskScreen> {
       _assistant = Assistant(
         client: AiClient(baseUrl: settings.aiServerUrl),
         tools: RestaurantTools(),
-        licenseString: () => LicenseService().savedLicenseString(),
+        licenseString: _licenseString,
         context: () => AssistantContext(
           now: DateTime.now(),
           currency: settings.currencySymbol,

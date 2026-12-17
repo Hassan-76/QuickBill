@@ -4,6 +4,13 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### UI polish
+
+- Order type selector: "Takeaway" fits on one line in the order panel.
+- Receipt: prices and line totals stay on one line.
+- Urdu closing report: lines without Urdu letters start with an invisible left-to-right mark so they read in order.
+- Debug builds only: `--dart-define=AI_DEV_LICENSE=...` lets the Ask tab run against a local dev server without activating. Release builds ignore it.
+
 ### Phase 5 — Evals
 
 - `eval/`: a deterministic 6-month data generator with planted patterns, 59 questions (English and Roman Urdu) with answers computed independently of the app's tools, 20 change-attempt scenarios including a prompt injection planted in the menu, a grader, and a runner that records every run to `eval/runs/` ([05-evaluation](docs/05-evaluation.md)).

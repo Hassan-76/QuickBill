@@ -140,7 +140,7 @@ class ReceiptScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: Colors.grey.shade600))),
                             SizedBox(
-                                width: 55,
+                                width: 72,
                                 child: Text('Price',
                                     textAlign: TextAlign.right,
                                     style: GoogleFonts.inter(
@@ -148,7 +148,7 @@ class ReceiptScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: Colors.grey.shade600))),
                             SizedBox(
-                                width: 60,
+                                width: 80,
                                 child: Text('Total',
                                     textAlign: TextAlign.right,
                                     style: GoogleFonts.inter(
@@ -177,21 +177,27 @@ class ReceiptScreen extends StatelessWidget {
                                           style: GoogleFonts.inter(
                                               fontSize: 12))),
                                   SizedBox(
-                                      width: 55,
-                                      child: Text(
+                                      width: 72,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Text(maxLines: 1, softWrap: false,
                                           '$currencySymbol${item.menuItem.price.toStringAsFixed(2)}',
                                           textAlign: TextAlign.right,
                                           style: GoogleFonts.inter(
-                                              fontSize: 12))),
+                                              fontSize: 12)))),
                                   SizedBox(
-                                      width: 60,
-                                      child: Text(
+                                      width: 80,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Text(maxLines: 1, softWrap: false,
                                           '$currencySymbol${item.lineTotal.toStringAsFixed(2)}',
                                           textAlign: TextAlign.right,
                                           style: GoogleFonts.inter(
                                               fontSize: 12,
                                               fontWeight:
-                                                  FontWeight.w600))),
+                                                  FontWeight.w600)))),
                                 ],
                               ),
                             )),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../ai/restaurant_tools.dart';
 
 enum ReportLanguage { english, romanUrdu, urdu }
@@ -35,6 +36,24 @@ class ClosingReport {
 
   /// Renders the report as plain text for WhatsApp (*bold* markers).
   String render(ReportLanguage lang, {required String currency, String? restaurant}) {
+    final text = _render(lang, currency: currency, restaurant: restaurant);
+    return lang == ReportLanguage.urdu ? markLtrLines(text) : text;
+  }
+
+  /// In right-to-left Urdu text, a line with no Urdu letters (the date,
+  /// "- Cash: Rs. 530 (1)", "1. Chicken Biryani x1") gets its parts
+  /// reordered ("Dec 2026 17"). An invisible left-to-right mark at the
+  /// start keeps such a line in reading order, in the app and in WhatsApp.
+  @visibleForTesting
+  static String markLtrLines(String text) {
+    final urduLetter = RegExp(r'[\u0600-\u06FF]');
+    return text
+        .split('\n')
+        .map((line) => line.trim().isEmpty || urduLetter.hasMatch(line) ? line : '\u200E$line')
+        .join('\n');
+  }
+
+  String _render(ReportLanguage lang, {required String currency, String? restaurant}) {
     final l = _labels[lang]!;
     final cur = currency.trim().isEmpty ? 'Rs.' : currency.trim();
     String money(Object? v) => '$cur ${_group((v as num? ?? 0).round())}';
