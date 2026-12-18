@@ -178,25 +178,34 @@ void main() {
         }),
       ),
     ));
-    Future<void> settle() => tester.runAsync(() async {
-          for (var i = 0; i < 60; i++) {
+    // Real database work runs outside the fake clock, so wait until the
+    // screen shows what we expect (up to 10 s) instead of a fixed time.
+    Future<void> settleUntil(bool Function() done) => tester.runAsync(() async {
+          final deadline = DateTime.now().add(const Duration(seconds: 10));
+          while (!done() && DateTime.now().isBefore(deadline)) {
             await Future<void>.delayed(const Duration(milliseconds: 20));
             await tester.pump(const Duration(milliseconds: 20));
           }
+          await tester.pump();
         });
-    await settle();
+    await settleUntil(() =>
+        find.text(s.title).evaluate().isNotEmpty &&
+        find.text('Checked by the app').evaluate().isNotEmpty);
     expect(find.text(s.title), findsOneWidget);
     expect(find.text('Checked by the app'), findsOneWidget);
 
     // Wrong / cancelled PIN: nothing happens
     await tester.runAsync(() => tester.tap(find.byKey(Key('approve_${s.id}'))));
-    await settle();
+    await settleUntil(() => pinAsked == 1);
     expect(pinAsked, 1);
     expect(await tester.runAsync(SuggestionRepository.pendingCount), 1);
 
     pinOk = true;
     await tester.runAsync(() => tester.tap(find.byKey(Key('approve_${s.id}'))));
-    await settle();
+    await settleUntil(() =>
+        pinAsked == 2 &&
+        find.byKey(Key('history_${s.id}'), skipOffstage: false).evaluate().isNotEmpty &&
+        menu.items.any((m) => m.name == 'Biryani Raita Combo'));
     expect(pinAsked, 2);
     expect(menu.items.any((m) => m.name == 'Biryani Raita Combo'), isTrue);
     expect(find.byKey(Key('history_${s.id}'), skipOffstage: false), findsOneWidget);
