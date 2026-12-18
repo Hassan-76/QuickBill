@@ -12,6 +12,7 @@ import 'package:quickbill/models/inventory_item.dart';
 import 'package:quickbill/models/kitchen.dart';
 import 'package:quickbill/models/menu_item.dart';
 import 'package:quickbill/models/receipt.dart';
+import 'package:quickbill/providers/receipt_provider.dart';
 import 'package:quickbill/reports/closing_report.dart';
 import 'package:quickbill/services/database_helper.dart';
 import 'package:quickbill/services/kitchen_repository.dart';
@@ -272,6 +273,20 @@ void main() {
       final tools = RestaurantTools(now: () => DateTime(2026, 12, 10));
       final r = await tools.run('find_menu_items', {'query': 'بریانی'});
       expect(r, isA<Map>());
+    });
+
+    test('a saved order is reported as saved even if the history refresh fails', () async {
+      final now = DateTime.now();
+      // An unreadable row from earlier today makes loading today's history throw.
+      await OrderService.placeOrder(_receipt('OLD1', now, [await line('1', 1)]));
+      final db = await DatabaseHelper.instance.database;
+      await db.rawUpdate("UPDATE orders SET subtotal = 'not a number' WHERE id = 'OLD1'");
+
+      final provider = ReceiptProvider();
+      final saved = await provider.placeOrder(_receipt('NEW1', now, [await line('1', 2)]));
+      expect(saved.id, 'NEW1');
+      final rows = await db.query('orders', where: 'id = ?', whereArgs: ['NEW1']);
+      expect(rows, hasLength(1), reason: 'the order was committed once');
     });
   });
 

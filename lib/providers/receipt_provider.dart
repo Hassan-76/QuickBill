@@ -20,7 +20,11 @@ class ReceiptProvider with ChangeNotifier {
   List<Receipt> get searchResults => _searchResults;
 
   ReceiptProvider() {
-    loadReceiptsForDate(DateTime.now());
+    // Startup load: an unreadable row must not crash the app; History shows
+    // what loads and the error is logged.
+    loadReceiptsForDate(DateTime.now()).catchError(
+      (Object e) => debugPrint('Loading today\'s history failed: $e'),
+    );
   }
 
   Future<void> loadReceiptsForDate(DateTime date) async {
@@ -44,12 +48,20 @@ class ReceiptProvider with ChangeNotifier {
   /// Saves a finished order with its stock deduction in one transaction
   /// (see OrderService) and returns the saved receipt (its ID may differ
   /// if the generated one was already taken).
+  ///
+  /// Only the save itself can throw. Once it has committed, the order is
+  /// saved: a history refresh that fails afterwards is logged, never
+  /// reported as a failed save (that would invite a duplicate retry).
   Future<Receipt> placeOrder(Receipt receipt) async {
     final saved = await OrderService.placeOrder(receipt);
     if (saved.dateTime.year == _viewingDate.year &&
         saved.dateTime.month == _viewingDate.month &&
         saved.dateTime.day == _viewingDate.day) {
-      await loadReceiptsForDate(_viewingDate);
+      try {
+        await loadReceiptsForDate(_viewingDate);
+      } catch (e) {
+        debugPrint('History refresh after saving ${saved.id} failed: $e');
+      }
     }
     return saved;
   }
