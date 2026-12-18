@@ -267,14 +267,6 @@ void main() {
   });
 
   group('DatabaseHelper inventory edge cases', () {
-    test('selling an item with no inventory row is skipped, not a crash',
-        () async {
-      final id = 'ghost-${const Uuid().v4()}';
-      await DatabaseHelper.instance
-          .deductStockForSale([CartItem(menuItem: _item(id, 1), quantity: 3)]);
-      expect(await DatabaseHelper.instance.getInventory(id), isNull);
-    });
-
     test('initInventoryForItem does not overwrite an existing row', () async {
       final id = 'init-${const Uuid().v4()}';
       await DatabaseHelper.instance.initInventoryForItem(id, initialStock: 4);

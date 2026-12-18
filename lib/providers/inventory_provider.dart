@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/cart_item.dart';
 import '../models/inventory_item.dart';
 import '../models/menu_item.dart';
 import '../models/stock_transaction.dart';
@@ -102,12 +101,6 @@ class InventoryProvider with ChangeNotifier {
     }
   }
 
-  /// Refreshes the low stock items list.
-  Future<void> loadLowStockItems() async {
-    _lowStockItems = _items.where((i) => i.isLowStock).toList();
-    notifyListeners();
-  }
-
   /// Restocks an item by adding the specified quantity.
   Future<void> restockItem(
     String menuItemId,
@@ -158,13 +151,6 @@ class InventoryProvider with ChangeNotifier {
   /// Sets the low stock warning threshold.
   Future<void> setThreshold(String menuItemId, int threshold) async {
     await DatabaseHelper.instance.setLowStockThreshold(menuItemId, threshold);
-    await loadInventory();
-  }
-
-  /// Deducts stock for completed orders.
-  Future<void> deductForSale(List<CartItem> cartItems) async {
-    if (cartItems.isEmpty) return;
-    await DatabaseHelper.instance.deductStockForSale(cartItems);
     await loadInventory();
   }
 

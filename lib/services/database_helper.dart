@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
-import '../models/cart_item.dart';
 import '../models/receipt.dart';
 import 'order_service.dart';
 import 'schema_v7.dart';
@@ -306,26 +305,6 @@ class DatabaseHelper {
     return _mapsToReceipts(maps);
   }
 
-  /// Retrieves receipts strictly BEFORE the start of a given date, with pagination
-  Future<List<Receipt>> getOlderReceipts(DateTime beforeDate,
-      {int limit = 50, int offset = 0}) async {
-    final db = await instance.database;
-    final startOfDay =
-        DateTime(beforeDate.year, beforeDate.month, beforeDate.day)
-            .toIso8601String();
-
-    final maps = await db.query(
-      'orders',
-      where: 'dateTime < ?',
-      whereArgs: [startOfDay],
-      orderBy: 'dateTime DESC',
-      limit: limit,
-      offset: offset,
-    );
-
-    return _mapsToReceipts(maps);
-  }
-
   /// Search receipts across all dates by ID, customer name, or contact info
   Future<List<Receipt>> searchReceipts(String query) async {
     final db = await instance.database;
@@ -470,17 +449,6 @@ class DatabaseHelper {
     return results.map((m) => Map<String, dynamic>.from(m)).toList();
   }
 
-  /// Retrieves inventory records where currentStock <= lowStockThreshold AND trackStock = 1.
-  Future<List<Map<String, dynamic>>> getLowStockItems() async {
-    final db = await instance.database;
-    final results = await db.query(
-      'inventory',
-      where: 'currentStock <= lowStockThreshold AND trackStock = 1',
-      orderBy: 'currentStock ASC',
-    );
-    return results.map((m) => Map<String, dynamic>.from(m)).toList();
-  }
-
   /// Sets stock to an absolute level and logs it, in one transaction.
   Future<void> updateStock(
     String menuItemId,
@@ -607,46 +575,6 @@ class DatabaseHelper {
       limit: limit,
     );
     return results.map((m) => Map<String, dynamic>.from(m)).toList();
-  }
-
-  /// Batch deducts stock when an order is completed, only for tracked items.
-  Future<void> deductStockForSale(List<CartItem> items) async {
-    final db = await instance.database;
-    final nowIso = DateTime.now().toIso8601String();
-
-    for (final item in items) {
-      final menuItemId = item.menuItem.id;
-      final inv = await getInventory(menuItemId);
-      if (inv == null) continue;
-
-      final trackStock = inv['trackStock'] == 1;
-      if (!trackStock) continue;
-
-      final currentStock = (inv['currentStock'] as num?)?.toInt() ?? 0;
-      final qtyToDeduct = item.quantity;
-      final newStock = (currentStock - qtyToDeduct).clamp(0, 999999);
-      final actualDeducted = currentStock - newStock;
-      final invId = inv['id'] as String;
-
-      await db.update(
-        'inventory',
-        {'currentStock': newStock},
-        where: 'menuItemId = ?',
-        whereArgs: [menuItemId],
-      );
-
-      await db.insert('stock_transactions', {
-        'id': const Uuid().v4(),
-        'inventoryId': invId,
-        'menuItemId': menuItemId,
-        'type': 'sale',
-        'quantity': -actualDeducted,
-        'previousStock': currentStock,
-        'newStock': newStock,
-        'note': 'Order sale (${item.quantity} qty)',
-        'createdAt': nowIso,
-      });
-    }
   }
 
   /// Cleans up inventory data if a menu item is permanently removed.

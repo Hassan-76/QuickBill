@@ -34,17 +34,6 @@ class ReceiptProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addReceipt(Receipt receipt) async {
-    await DatabaseHelper.instance.addReceipt(receipt);
-    
-    // If we are currently viewing the same day the receipt was added, refresh the list
-    if (receipt.dateTime.year == _viewingDate.year &&
-        receipt.dateTime.month == _viewingDate.month &&
-        receipt.dateTime.day == _viewingDate.day) {
-      await loadReceiptsForDate(_viewingDate);
-    }
-  }
-
   /// Saves a finished order with its stock deduction in one transaction
   /// (see OrderService) and returns the saved receipt (its ID may differ
   /// if the generated one was already taken).
