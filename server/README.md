@@ -8,7 +8,7 @@ The small relay between QuickBill Restaurant and the Claude API. It holds the on
 | File | What |
 |---|---|
 | `src/chat.ts` | Request handling: validation, licence, limits, Claude call, logging |
-| `src/agent-config.ts` | System prompt and the nine read-only tool schemas (strict) |
+| `src/agent-config.ts` | System prompt and the 15 tool schemas (strict): 13 read-only, 2 that only file suggestions for the owner to approve |
 | `src/license.ts` | Ed25519 licence check, same rules as the app |
 | `src/store.ts` | Daily counters: Upstash Redis REST, or memory for local runs |
 | `src/config.ts` | Environment settings and per-model prices for cost logging |

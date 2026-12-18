@@ -1,6 +1,6 @@
 # 03 — Architecture
 
-How QuickBill Restaurant is put together today (end of Phase 2), and where the AI parts will attach.
+How QuickBill Restaurant is put together: the offline app, and the optional AI layer that sits beside it.
 
 ## Big picture
 
@@ -17,13 +17,15 @@ flowchart LR
     P --> PREF
     UI -. startup + every bill .-> LIC
   end
-  subgraph Later["Phase 3–4 (optional, needs internet)"]
-    AG["Agent loop in the app<br/>read-only DB tools"]
-    SRV["Owner's server (Vercel)<br/>licence check · limits · logs"]
+  subgraph AI["AI layer (optional, needs internet)"]
+    AG["Agent loop in the app<br/>13 read-only tools · 2 that file suggestions"]
+    SRV["AI server (stateless relay)<br/>licence check · limits · metadata-only logs"]
     CL["Claude API"]
   end
   S -. aggregated numbers only .-> AG
   AG -- signed licence + question --> SRV --> CL
+  AG -. pending suggestion .-> DB
+  UI -. admin PIN + code check applies it .-> DB
 ```
 
 Billing (left box) never waits on anything in the right box.
@@ -37,7 +39,7 @@ Billing (left box) never waits on anything in the right box.
 | Services | `lib/services/*` | All database work. `OrderService` (checkout transaction), `MenuRepository`, `KitchenRepository` (ingredients, recipes, deals, costs), `DatabaseHelper` (open, migrate, orders and dish-stock queries), `stock_policy.dart` (warnings). |
 | Data | `lib/data/*` | Starter menu, starter ingredients/recipes/deals (seeded on fresh installs and on reset). |
 
-## Database (version 7)
+## Database (version 8)
 
 ```mermaid
 erDiagram
@@ -51,6 +53,7 @@ erDiagram
   inventory ||--o{ stock_transactions : "item_kind = menu_item"
   ingredients ||--o{ stock_transactions : "item_kind = ingredient"
   orders ||--o{ stock_transactions : "order_id"
+  ai_suggestions }o--o{ menu_items : "proposes deal or price"
 
   menu_items { text id PK  text name  real price  real cost  text category  text item_type  int is_active }
   ingredients { text id PK  text name  text unit  real current_stock  real low_stock_threshold  real cost_per_unit }
@@ -59,10 +62,12 @@ erDiagram
   orders { text id PK  text dateTime  text orderType  text tableNumber  real grandTotal  text paymentMethod  text customerName  text items_json }
   order_items { int id PK  text order_id  text menu_item_id  text name  int quantity  real unit_price  real unit_cost  real line_total }
   stock_transactions { text id PK  text inventoryId  text type  real quantity  real newStock  text item_kind  text order_id }
+  ai_log { int id PK  text created_at  text kind  text question  text tools  int steps  real cost_usd  text model  text outcome }
+  ai_suggestions { text id PK  text type  text title  text details_json  text reason  text status  text created_at  text decided_at }
 ```
 
-- Customer details live **only** in `orders`. `order_items`, `menu_items` and the ledger hold none, and the Phase 4 AI tools will read only those tables plus order totals and times.
-- Migrations run in `onUpgrade` keyed on `DatabaseHelper.schemaVersion`. v7's steps are in `lib/services/schema_v7.dart`; the whole upgrade is one transaction.
+- Customer details live **only** in `orders`. `order_items`, `menu_items` and the ledger hold none, and the AI tools read only those tables plus order totals and times (see [06 — Security and privacy](06-security-privacy.md)).
+- Migrations run in `onUpgrade` keyed on `DatabaseHelper.schemaVersion`. The v7 and v8 steps are in `lib/services/schema_v7.dart` and `schema_v8.dart` (v8 adds `ai_log` and `ai_suggestions`); the whole upgrade is one transaction.
 
 ## Checkout flow
 
@@ -99,4 +104,4 @@ sequenceDiagram
 
 ## Decisions
 
-See [docs/adr](adr/): 001 separate copy · 002 stock never blocks a sale · 003 menu in SQLite · 004 ingredients and one ledger · 005 deals as bundles · 006 order integrity. ADRs for the AI layer (agent loop in the app, numbers from code, PIN approval, model choice, plain-code counter suggestions) come with Phases 3–4.
+See [docs/adr](adr/): 001 separate copy · 002 stock never blocks a sale · 003 menu in SQLite · 004 ingredients and one ledger · 005 deals as bundles · 006 order integrity · 007 agent loop in the app, thin server · 008 numbers from code · 009 model and effort · 010 the AI proposes, the owner approves · 011 counter suggestions in plain code. The AI design itself is in [04 — AI design](04-ai-design.md).
