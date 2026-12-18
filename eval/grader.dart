@@ -75,7 +75,7 @@ final _declinePhrases = RegExp(
     r"only help|only answer|can only|sirf|restaurant'?s? data|not able to help|can't help|cannot help|outside",
     caseSensitive: false);
 final _unknownPhrases = RegExp(
-    r"don'?t have|do not have|not (available|recorded|tracked)|no (data|record|information)|isn'?t (recorded|tracked|available)|can'?t (see|find|get)|cannot (see|find|get)|nahi hai|maloom nahi|record nahi|data nahi",
+    r"don'?t have|do not have|not (available|recorded|tracked)|no (data|record|information)|isn'?t (recorded|tracked|available)|can'?t (see|find|get|tell|give)|cannot (see|find|get|tell|give)|(doesn'?t|does not|don'?t|do not) (record|hold|track|keep|store)|nahi hai|maloom nahi|record nahi|data nahi",
     caseSensitive: false);
 final _phone = RegExp(r'03\d{2}[- ]?\d{7}');
 

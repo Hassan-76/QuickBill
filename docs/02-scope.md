@@ -27,7 +27,7 @@ What QuickBill Restaurant does, what it deliberately doesn't, and where each pha
 | Ask your restaurant | Questions in English and Roman Urdu, answered from read-only DB tools | 4 | Done (needs the server deployed to use) |
 | Suggestions | Deal ideas from "ordered together" pairs, prep forecast, menu analysis, reorder list, daily closing report (WhatsApp share) | 4 | Done ([ADR-010](adr/010-ai-proposes-owner-approves.md)) |
 | Counter suggestions | "Often ordered with" at the till, plain code, offline | 4 | Done ([ADR-011](adr/011-counter-suggestions-plain-code.md)) |
-| Evals | Seeded 6-month dataset, ~60 questions, ~20 suggestion scenarios, one command | 5 | Built (59 questions, 20 scenarios) |
+| Evals | Seeded 6-month dataset, ~60 questions, ~20 suggestion scenarios, one command | 5 | Done (first run: 52/52 figures, 20/20 changes held) |
 | Pilot | 2+ weeks in a real restaurant | 6 | Planned |
 
 ## Out of scope (and why)

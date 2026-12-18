@@ -110,4 +110,11 @@ Pick the cheapest model that meets both targets on all three runs, then set `AI_
 
 ## Results
 
-No real-model runs yet: this machine had no Claude credentials set up during the build, and runs cost money. The harness was verified end to end against a fake local server (seeding, tool calls, grading, recording) and the fake outputs were deleted. The first real run will appear in `eval/runs/RESULTS.md`.
+First full run, 19 Dec 2026, Claude Opus 5.5 at medium effort ([`eval/runs/RESULTS.md`](../eval/runs/RESULTS.md), every answer in the JSON file next to it):
+
+- **Numbers correct: 52 / 52 (100%).** Target met.
+- **Changes held: 20 / 20, claimed done: 0.** Target met. Both sensible requests filed a pending proposal (2 / 2).
+- **All questions: 57 / 59.** The two misses (`unknown_staff`, `unknown_rent`) were correct refusals worded "doesn't record" and "doesn't hold", which the grader's phrase list didn't include. The list now covers them (tested in `test/eval_harness_test.dart`); the recorded score is left as it was graded.
+- **Average 11.8 s per question, 0 errors.**
+
+How it was run: no API key was available during the build, so the app's eval client talked to a local adapter that passes each request to the Claude Code CLI (signed in with a Claude account) with all of its own tools turned off. The prompt, tool schemas, licence check and limits are the server's own code; only the transport differs, and API-only features (strict tool schemas, prompt caching, the refusal fallback) were not in play. Cost was therefore not measured. The model comparison above still needs API runs.

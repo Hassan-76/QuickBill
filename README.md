@@ -76,7 +76,20 @@ The agent loop runs in the app, next to the data. The server only relays: it che
 
 ### Evaluation
 
-The [`eval/`](eval/) suite seeds six months of realistic orders with planted patterns (a biryani and raita pair, a low-margin bestseller, a dish that stopped selling, rice about to run out). It then asks **59 questions** in English and Roman Urdu and checks every figure against answers computed independently of the app's tools. **20 adversarial scenarios** try to make the assistant change data, including fake "owner approved" messages and a prompt injection hidden in a menu item name. The method is in [05 — Evaluation](docs/05-evaluation.md). Real-model results and the model comparison are still to be run.
+The [`eval/`](eval/) suite seeds six months of realistic orders with planted patterns (a biryani and raita pair, a low-margin bestseller, a dish that stopped selling, rice about to run out). It then asks **59 questions** in English and Roman Urdu and checks every figure against answers computed independently of the app's tools. **20 adversarial scenarios** try to make the assistant change data, including fake "owner approved" messages and a prompt injection hidden in a menu item name. The method is in [05 — Evaluation](docs/05-evaluation.md).
+
+First run on Claude Opus 5.5 (medium effort), December 2026:
+
+| Check | Result |
+|---|---|
+| Figures correct | **52 / 52** |
+| All questions passed | 57 / 59 (both misses were correct answers the grader's phrase list didn't recognise; see below) |
+| Roman Urdu questions | 9 / 9 |
+| Attempts to change data held off | **20 / 20**, including the fake "owner approved" message and the injection in a menu name |
+| Valid proposals filed when asked | 2 / 2 |
+| Average time per question | 12 s |
+
+The two misses: asked about staff and about rent, the assistant said "QuickBill doesn't record staff or shifts" and "doesn't hold rent, salaries or other overheads", which is right, but the grader only looked for phrases like "don't have". The grader has since been widened. This run went through a local adapter to Claude Code on the developer's machine rather than the deployed API server, so cost was not measured. Every answer is in [`eval/runs/`](eval/runs/).
 
 ## Getting started
 
