@@ -45,11 +45,11 @@ Billing is fully offline. The AI is an add-on: when the internet is down, the ti
     <td width="50%"><img src="docs/images/closing-report.png" alt="Daily closing report in English, Roman Urdu and Urdu"><br><sub><b>Closing report</b>: the day in one message, in three languages.</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/ask.png" alt="Ask your restaurant: the AI assistant tab with suggested questions"><br><sub><b>Ask your restaurant</b>: the AI assistant. Customer names and numbers are never sent.</sub></td>
+    <td colspan="2"><img src="docs/images/ask.png" alt="Ask your restaurant: Claude answers a burger-cost question in English and a chicken-per-burger question in Roman Urdu, from the saved recipes"><br><sub><b>Ask your restaurant</b>: real answers in English and Roman Urdu, worked out from the app's own recipes and costs. Customer names and numbers are never sent.</sub></td>
   </tr>
 </table>
 
-<sub>Screenshots use generated demo data: six months of made-up orders from the evaluation suite.</sub>
+<sub>Screenshots use demo data, not a real restaurant's: mostly six months of made-up orders from the evaluation suite.</sub>
 
 ## How the AI is built
 
