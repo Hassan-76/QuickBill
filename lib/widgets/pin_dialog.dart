@@ -72,7 +72,7 @@ class _PinDialogState extends State<PinDialog> {
     if (widget.isSettingNewPin) return; // Don't check lockout if just creating one
     
     final seconds = await _pinService.getRemainingLockoutSeconds();
-    if (seconds > 0) {
+    if (seconds > 0 && mounted) {
       setState(() {
         _lockoutSeconds = seconds;
         _errorMsg = 'Too many attempts.';
@@ -82,7 +82,12 @@ class _PinDialogState extends State<PinDialog> {
   }
 
   void _startLockoutTimer() {
+    _lockoutTimer?.cancel();
     _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_lockoutSeconds > 0) {
         setState(() {
           _lockoutSeconds--;
@@ -153,7 +158,7 @@ class _PinDialogState extends State<PinDialog> {
       return;
     }
 
-    _isSubmitting = true;
+    setState(() => _isSubmitting = true);
     try {
       if (widget.isSettingNewPin) {
         if (_firstPinEntry == null) {
@@ -199,7 +204,7 @@ class _PinDialogState extends State<PinDialog> {
         }
       }
     } finally {
-      _isSubmitting = false;
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 

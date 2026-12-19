@@ -80,6 +80,13 @@ void main() {
       await tester.tap(find.text('3'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('4'));
+      // The PIN is hashed on a background isolate: give it real time.
+      await tester.runAsync(() async {
+        for (var i = 0; i < 500 && authResult == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+      });
       await tester.pumpAndSettle();
 
       // Verify it auto-submitted and succeeded

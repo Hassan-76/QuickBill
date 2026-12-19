@@ -79,6 +79,7 @@ class _AppShellState extends State<AppShell> {
       }
     }
 
+    if (!mounted) return;
     setState(() => _selectedIndex = index);
   }
 

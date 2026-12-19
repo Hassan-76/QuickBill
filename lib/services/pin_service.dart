@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -23,15 +24,18 @@ class PinService {
   /// Stored as `pbkdf2:<iterations>:<salt b64>:<hash b64>`. Older installs
   /// stored a plain SHA-256 hex digest; that is still accepted and upgraded
   /// on the next correct entry.
-  String _hashPin(String pin, {List<int>? salt, int iterations = _iterations}) {
+  ///
+  /// The 60,000 rounds run on a background isolate so the PIN dialog keeps
+  /// drawing ("Verifying...") instead of freezing.
+  Future<String> _hashPin(String pin, {List<int>? salt, int iterations = _iterations}) async {
     final s = salt ??
         List<int>.generate(16, (_) => Random.secure().nextInt(256));
-    final hash = pbkdf2Sha256(utf8.encode(pin), s, iterations);
+    final hash = await Isolate.run(() => pbkdf2Sha256(utf8.encode(pin), s, iterations));
     return [_prefix, '$iterations', base64.encode(s), base64.encode(hash)]
         .join(':');
   }
 
-  bool _matches(String pin, String stored) {
+  Future<bool> _matches(String pin, String stored) async {
     if (!stored.startsWith('$_prefix:')) {
       return sha256.convert(utf8.encode(pin)).toString() == stored;
     }
@@ -45,7 +49,7 @@ class PinService {
     } on FormatException {
       return false;
     }
-    return _hashPin(pin, salt: salt, iterations: iterations) == stored;
+    return await _hashPin(pin, salt: salt, iterations: iterations) == stored;
   }
 
   /// PBKDF2-HMAC-SHA256 with a 32-byte output (one block).
@@ -85,7 +89,7 @@ class PinService {
 
   Future<void> setPin(String pin) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_pinKey, _hashPin(pin));
+    await prefs.setString(_pinKey, await _hashPin(pin));
     await prefs.setInt(_pinLengthKey, pin.length);
     // Reset attempts when setting a new PIN
     await prefs.remove(_attemptsKey);
@@ -111,13 +115,13 @@ class PinService {
     final storedHash = prefs.getString(_pinKey);
     if (storedHash == null) return false;
 
-    if (_matches(pin, storedHash)) {
+    if (await _matches(pin, storedHash)) {
       // Reset attempts on success
       await prefs.setInt(_attemptsKey, 0);
       await prefs.remove(_lockoutKey);
       // Upgrade a hash saved by an older version.
       if (!storedHash.startsWith('$_prefix:')) {
-        await prefs.setString(_pinKey, _hashPin(pin));
+        await prefs.setString(_pinKey, await _hashPin(pin));
       }
       return true;
     } else {

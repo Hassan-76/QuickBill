@@ -242,44 +242,61 @@ class _AskScreenState extends State<AskScreen> {
     );
   }
 
-  Future<void> _editServer(BuildContext context, SettingsProvider settings) async {
-    final ctrl = TextEditingController(text: settings.aiServerUrl);
-    String? error;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('AI server'),
-          content: SizedBox(
-            width: 420,
-            child: TextField(
-              controller: ctrl,
-              decoration: InputDecoration(
-                labelText: 'Server address',
-                hintText: 'https://your-server.vercel.app',
-                helperText: 'Leave empty to turn the assistant off.',
-                errorText: error,
-              ),
+  Future<void> _editServer(BuildContext context, SettingsProvider settings) =>
+      showDialog<void>(context: context, builder: (_) => _ServerDialog(settings: settings));
+}
+
+/// Edits the AI server address. Owns its text field so it is disposed with
+/// the dialog, after the closing animation.
+class _ServerDialog extends StatefulWidget {
+  const _ServerDialog({required this.settings});
+  final SettingsProvider settings;
+
+  @override
+  State<_ServerDialog> createState() => _ServerDialogState();
+}
+
+class _ServerDialogState extends State<_ServerDialog> {
+  late final _ctrl = TextEditingController(text: widget.settings.aiServerUrl);
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('AI server'),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: _ctrl,
+            decoration: InputDecoration(
+              labelText: 'Server address',
+              hintText: 'https://your-server.vercel.app',
+              helperText: 'Leave empty to turn the assistant off.',
+              errorText: _error,
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () async {
-                final e = await settings.setAiServerUrl(ctrl.text);
-                if (e != null) {
-                  setLocal(() => error = e);
-                } else if (ctx.mounted) {
-                  Navigator.pop(ctx);
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
         ),
-      ),
-    );
-  }
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              final e = await widget.settings.setAiServerUrl(_ctrl.text);
+              if (!mounted) return;
+              if (e != null) {
+                setState(() => _error = e);
+              } else {
+                Navigator.pop(this.context);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      );
 }
 
 class _Examples extends StatelessWidget {
@@ -388,6 +405,12 @@ class _SetupCard extends StatefulWidget {
 class _SetupCardState extends State<_SetupCard> {
   final _ctrl = TextEditingController();
   String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
