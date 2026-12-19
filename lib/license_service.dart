@@ -8,13 +8,13 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 // ---------------------------------------------------------------------------
-// PUBLIC KEY  — paste the value printed by `dart run tool/keygen.dart init`
+// Public key that licences are verified against (Ed25519). The matching
+// private key stays with the keygen and is never in this repository.
 // ---------------------------------------------------------------------------
 const kPublicKeyBase64 = 'kQVCW8PAhMQ7cPmpjd1opeYIiYWc0kfZ7418iY8jyNk=';
 
 // ---------------------------------------------------------------------------
-// App salt — change this string to your own random value before releasing.
-// It need not be secret; it just namespaces your machine codes.
+// App salt. It need not be secret; it namespaces the machine codes.
 // ---------------------------------------------------------------------------
 // The restaurant edition has its own salt, so a PC shows a different machine
 // code here than in the original QuickBill (perfume edition). A licence issued

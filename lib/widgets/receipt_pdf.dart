@@ -6,13 +6,16 @@ import 'package:pdf/widgets.dart' as pw;
 import '../models/order_options.dart';
 import '../models/receipt.dart';
 
+/// The licence holder's name as printed on receipts. Licences issued with a
+/// generic "Khata App" suffix have it removed.
+String cleanRestaurantName(String name) =>
+    name.replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '').trim();
+
 /// Generates the plain-text receipt data for the QR code.
 /// This is the same data used on the in-app receipt screen.
 String generateReceiptQrData(Receipt receipt, String currencySymbol, {String restaurantName = 'QUICKBILL RESTAURANT'}) {
   final buffer = StringBuffer();
-  final cleanName = restaurantName
-      .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
-      .trim();
+  final cleanName = cleanRestaurantName(restaurantName);
   buffer.writeln(cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT');
   buffer.writeln('Receipt #: ${receipt.id}');
   buffer.writeln(
@@ -68,9 +71,7 @@ String receiptQrPayload(Receipt receipt, String currencySymbol,
   final full = generateReceiptQrData(receipt, currencySymbol,
       restaurantName: restaurantName);
   if (utf8.encode(full).length <= kMaxReceiptQrBytes) return full;
-  final cleanName = restaurantName
-      .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
-      .trim();
+  final cleanName = cleanRestaurantName(restaurantName);
   final name = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT';
   final short = StringBuffer()
     ..writeln(name.length > 60 ? name.substring(0, 60) : name)
@@ -89,9 +90,7 @@ String receiptQrPayload(Receipt receipt, String currencySymbol,
 Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String currencySymbol, {bool showQrCode = true, String restaurantName = 'QUICKBILL RESTAURANT'}) async {
   final pdf = pw.Document();
   final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime);
-  final cleanName = restaurantName
-      .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
-      .trim();
+  final cleanName = cleanRestaurantName(restaurantName);
   final displayTitle = cleanName.isNotEmpty ? cleanName.toUpperCase() : 'QUICKBILL RESTAURANT';
   final qrData = receiptQrPayload(receipt, currencySymbol, restaurantName: displayTitle);
 

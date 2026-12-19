@@ -143,7 +143,7 @@ class KitchenRepository {
           note.isNotEmpty
               ? note
               : totalPrice != null
-                  ? 'Restocked ${_fmt(quantity)} ${ing.unit} for Rs ${_fmt(totalPrice)}'
+                  ? 'Restocked ${_fmt(quantity)} ${ing.unit} paid ${_fmt(totalPrice)}'
                   : 'Restocked ${_fmt(quantity)} ${ing.unit}',
           now);
     });

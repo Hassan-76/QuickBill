@@ -38,7 +38,7 @@ class SettingsProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _paperWidthMm = prefs.getInt('paper_width_mm') ?? 80;
     final savedCurrency = prefs.getString('currency_symbol');
-    if (savedCurrency == null || savedCurrency == '\$') {
+    if (savedCurrency == null) {
       _currencySymbol = 'Rs. ';
       await prefs.setString('currency_symbol', 'Rs. ');
     } else {

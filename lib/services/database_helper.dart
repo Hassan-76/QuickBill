@@ -170,7 +170,8 @@ class DatabaseHelper {
                         'lowStockThreshold': 5,
                         'lastRestockedAt': null,
                         // Tracked so items stay sellable once restocked
-                        // (untracked items are blocked from sale).
+                        // (at the time, before ADR-002, untracked items
+                        // were blocked from sale).
                         'trackStock': 1,
                       });
                     }
@@ -186,7 +187,7 @@ class DatabaseHelper {
         }
         if (oldVersion < 6) {
           // The v5 upgrade seeded existing items as untracked with 0 stock and
-          // no history, which now blocks them from sale. Turn tracking on for
+          // no history, which at the time (before ADR-002) blocked them from sale. Turn tracking on for
           // exactly those rows; items the user untracked after stocking or
           // restocking them keep their setting.
           try {

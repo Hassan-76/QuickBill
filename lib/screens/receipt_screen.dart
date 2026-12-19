@@ -21,9 +21,7 @@ class ReceiptScreen extends StatelessWidget {
       {super.key, required this.receipt, this.restaurantName = 'QuickBill'});
 
   String get _displayRestaurantName {
-    final clean = restaurantName
-        .replaceAll(RegExp(r'\s*khata\s*app', caseSensitive: false), '')
-        .trim();
+    final clean = cleanRestaurantName(restaurantName);
     return clean.isNotEmpty ? clean : 'QuickBill';
   }
 
