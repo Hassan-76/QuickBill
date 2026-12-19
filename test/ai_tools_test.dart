@@ -154,10 +154,11 @@ void main() {
   test('stock_status reports use per day and days left; only_low filters', () async {
     final all = await tools.run('stock_status', {'only_low': false});
     final buns = (all['ingredients'] as List).cast<Map>().firstWhere((i) => i['ingredient'] == 'Burger bun');
-    // Buns used: A2 1, B2 2 (deal), B3 3 = 6 in the last 14 days.
+    // Buns used: A2 1, B2 2 (deal), B3 3 = 6. Selling started 1 Dec, so the
+    // average is over the 10 days 1-10 Dec, not a full 14.
     expect(buns['stock'], 60 - 6);
-    expect(buns['average_daily_use_last_14_days'], closeTo(6 / 14, 0.001));
-    expect(buns['estimated_days_left'], closeTo(54 / (6 / 14), 0.1));
+    expect(buns['average_daily_use_last_14_days'], closeTo(6 / 10, 0.001));
+    expect(buns['estimated_days_left'], closeTo(54 / (6 / 10), 0.1));
 
     await KitchenRepository.adjust('ing-bun', 5);
     final low = await tools.run('stock_status', {'only_low': true});

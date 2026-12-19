@@ -8,22 +8,27 @@ enum ReportLanguage { english, romanUrdu, urdu }
 /// offline; no AI involved. Contains no customer details, so it is safe to
 /// share on WhatsApp.
 class ClosingReport {
-  ClosingReport._(this.day, this.summary, this.lastWeek, this.mix, this.top, this.low);
+  ClosingReport._(this.day, this.isToday, this.summary, this.lastWeek, this.mix, this.top, this.low);
 
   final DateTime day;
+  final bool isToday;
   final Map<String, Object?> summary;
   final Map<String, Object?> lastWeek;
   final Map<String, Object?> mix;
   final Map<String, Object?> top;
   final Map<String, Object?> low;
 
-  static Future<ClosingReport> build(DateTime day, {RestaurantTools? tools}) async {
+  /// Stock is a live count, so a report for an earlier day labels it
+  /// "now" rather than pretending it was the count on that day.
+  static Future<ClosingReport> build(DateTime day, {RestaurantTools? tools, DateTime? today}) async {
     final t = tools ?? RestaurantTools(now: () => DateTime(day.year, day.month, day.day, 23, 59));
     final d = DateTime(day.year, day.month, day.day);
     final r = DateRange(d, d);
     final prev = DateTime(d.year, d.month, d.day - 7);
+    final now = today ?? DateTime.now();
     return ClosingReport._(
       d,
+      d == DateTime(now.year, now.month, now.day),
       await t.salesSummary(r),
       await t.salesSummary(DateRange(prev, prev)),
       await t.orderMix(r),
@@ -104,7 +109,7 @@ class ClosingReport {
     final lowItems = (low['ingredients'] as List).cast<Map>();
     if (lowItems.isNotEmpty) {
       b.writeln();
-      b.writeln('*${l['low']}*');
+      b.writeln('*${l[isToday ? 'low' : 'lowNow']}*');
       for (final i in lowItems.take(8)) {
         final stock = i['stock'] as num;
         b.writeln('- ${i['ingredient']}: ${stock == stock.roundToDouble() ? stock.toInt() : stock} ${i['unit']}');
@@ -123,7 +128,7 @@ class ClosingReport {
   static const _labels = {
     ReportLanguage.english: {
       'title': 'Daily closing',
-      'none': 'No orders today.',
+      'none': 'No orders on this day.',
       'revenue': 'Sales',
       'orders': 'Orders',
       'avg': 'Average bill',
@@ -134,10 +139,11 @@ class ClosingReport {
       'types': 'Order types',
       'top': 'Top items',
       'low': 'Running low',
+      'lowNow': 'Running low now',
     },
     ReportLanguage.romanUrdu: {
       'title': 'Aaj ka hisaab',
-      'none': 'Aaj koi order nahi hua.',
+      'none': 'Is din koi order nahi hua.',
       'revenue': 'Kul sale',
       'orders': 'Orders',
       'avg': 'Average bill',
@@ -148,10 +154,11 @@ class ClosingReport {
       'types': 'Order ki qisam',
       'top': 'Sab se zyada bikne wale',
       'low': 'Kam stock',
+      'lowNow': 'Abhi kam stock',
     },
     ReportLanguage.urdu: {
       'title': 'آج کا حساب',
-      'none': 'آج کوئی آرڈر نہیں ہوا۔',
+      'none': 'اس دن کوئی آرڈر نہیں ہوا۔',
       'revenue': 'کل سیل',
       'orders': 'آرڈرز',
       'avg': 'اوسط بل',
@@ -162,6 +169,7 @@ class ClosingReport {
       'types': 'آرڈر کی قسم',
       'top': 'سب سے زیادہ بکنے والے',
       'low': 'کم اسٹاک',
+      'lowNow': 'اس وقت کم اسٹاک',
     },
   };
 }

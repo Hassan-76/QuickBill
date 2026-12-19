@@ -104,4 +104,14 @@ void main() {
     expect(bun['estimated_cost'], isNotNull);
     expect(r['estimated_total'], greaterThan(0));
   });
+
+  test('daily use on a new install divides by the days it has been selling', () async {
+    await DatabaseHelper.instance.resetForTesting();
+    _menu = {for (final m in await MenuRepository.activeItems()) m.id: m};
+    // First ever orders two days ago: 6 zinger burgers (6 buns) over 3 days of trading.
+    await _order(DateTime(2026, 12, 15, 13), {'1': 6});
+    final r = await tools.run('stock_status', {'only_low': false});
+    final bun = (r['ingredients'] as List).cast<Map>().firstWhere((i) => i['ingredient'] == 'Burger bun');
+    expect(bun['average_daily_use_last_14_days'], closeTo(6 / 3, 0.001));
+  });
 }

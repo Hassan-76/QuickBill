@@ -75,6 +75,15 @@ void main() {
 
   test('a day with no orders says so', () async {
     final r = await ClosingReport.build(DateTime(2026, 12, 16));
-    expect(r.render(ReportLanguage.english, currency: 'Rs.'), endsWith('No orders today.'));
+    expect(r.render(ReportLanguage.english, currency: 'Rs.'), endsWith('No orders on this day.'));
+  });
+
+  test('stock is labelled as the current count on an earlier day\'s report', () async {
+    final sameDay = await ClosingReport.build(DateTime(2026, 12, 17), today: DateTime(2026, 12, 17, 22));
+    expect(sameDay.render(ReportLanguage.english, currency: 'Rs.'), contains('*Running low*'));
+    final later = await ClosingReport.build(DateTime(2026, 12, 17), today: DateTime(2026, 12, 19));
+    final text = later.render(ReportLanguage.english, currency: 'Rs.');
+    expect(text, contains('*Running low now*'));
+    expect(text, contains('- Burger bun: 3 pcs'));
   });
 }

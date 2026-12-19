@@ -508,11 +508,24 @@ class RestaurantTools {
   }
 
   /// Average daily use of each ingredient over the last 14 days (sales only).
+  /// A newer install divides by the days it has actually been selling, so a
+  /// few days of data doesn't look like a quiet fortnight.
   Future<Map<String, double>> _dailyUse() async {
     final db = await _db;
     final today = _now();
-    final since = DateTime(today.year, today.month, today.day - 13).toIso8601String();
+    final start = DateTime(today.year, today.month, today.day - 13);
+    final since = start.toIso8601String();
     final until = DateTime(today.year, today.month, today.day + 1).toIso8601String();
+    final first = (await db.rawQuery('SELECT MIN(dateTime) AS d FROM orders WHERE dateTime < ?', [until]))
+        .first['d'] as String?;
+    var days = 14;
+    if (first != null) {
+      final f = DateTime.parse(first);
+      final firstDay = DateTime(f.year, f.month, f.day);
+      if (firstDay.isAfter(start)) {
+        days = DateTime(today.year, today.month, today.day).difference(firstDay).inDays + 1;
+      }
+    }
     // Dated by the order's own time where known (the ledger row's time is
     // when it was written, which differs for back-dated or imported orders).
     return {
@@ -524,7 +537,7 @@ class RestaurantTools {
           AND COALESCE(o.dateTime, st.createdAt) < ?
         GROUP BY st.inventoryId
       ''', [since, until]))
-        r['id'] as String: _num(r['used']) / 14,
+        r['id'] as String: _num(r['used']) / days.clamp(1, 14),
     };
   }
 
