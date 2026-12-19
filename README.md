@@ -58,8 +58,8 @@ Six rules shaped the design:
 1. **Billing never depends on AI or the internet.**
 2. **No API key in the app.** The app talks to a small server, and only the server calls Claude.
 3. **Customer names, phone numbers and addresses never leave the PC.** The model sees totals, item names, counts and times.
-4. **Numbers come from code, not the model.** Every figure in an answer comes from a database tool ([ADR-008](docs/adr/008-numbers-from-code.md)).
-5. **The AI proposes, the owner decides.** It has no tool that changes data. Suggestions are checked by code when filed and again at approval ([ADR-010](docs/adr/010-ai-proposes-owner-approves.md)).
+4. **Numbers come from code, not the model.** Every sales, cost and stock figure comes from a database tool; the model only does simple steps on top, such as dividing a kilo by a recipe amount ([ADR-008](docs/adr/008-numbers-from-code.md)).
+5. **The AI proposes, the owner decides.** No tool changes the menu, stock or orders; two tools only file suggestions. Suggestions are checked by code when filed and again at approval ([ADR-010](docs/adr/010-ai-proposes-owner-approves.md)).
 6. **Not everything needs an LLM.** Plain code is used where it's enough ([ADR-011](docs/adr/011-counter-suggestions-plain-code.md)).
 
 ```mermaid
