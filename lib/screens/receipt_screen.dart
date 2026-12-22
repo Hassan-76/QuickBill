@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -314,15 +313,13 @@ class ReceiptScreen extends StatelessWidget {
                             return;
                           }
                           try {
-                            final doc = await buildReceiptPdf(receipt,
+                            final pdf = await renderReceipt(receipt,
                                 paperWidth, currencySymbol,
                                 showQrCode: settings.showQrCode,
                                 restaurantName: _displayRestaurantName);
                             await Printing.layoutPdf(
-                                format: paperWidth == 80
-                                    ? PdfPageFormat.roll80
-                                    : PdfPageFormat.roll57,
-                                onLayout: (_) => doc.save());
+                                format: pdf.format,
+                                onLayout: (_) => pdf.bytes);
                           } catch (e) {
                             // The bill is already saved; only printing failed.
                             if (!context.mounted) return;

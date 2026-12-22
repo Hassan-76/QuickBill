@@ -7,7 +7,7 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 ### Delivery, receipts and kitchen (December 2026)
 
 - Checkout: the delivery address stays with the order when the order type is switched back and forth, and clearing the cart also clears the customer fields. Autofill keeps an address the cashier typed. A discount is capped at the bill total.
-- Receipts: long addresses and names wrap, amounts stay on one line at 80 mm and 58 mm, and Urdu names print with joined letters using the PC's own Windows font. Item amounts are shown without the currency; the totals show it.
+- Receipts: long addresses and names wrap, amounts stay on one line at 80 mm and 58 mm, and Urdu names print with joined letters using the PC's own Windows font. Item amounts are shown without the currency; the totals show it. Each receipt uses only as much paper as it needs.
 - Kitchen: switching an item between dish and deal asks first, and works both ways. A removed ingredient's name can be used again.
 - Manage: Reset to Defaults handles reused ingredient names and confirms the outcome either way.
 - Inventory: turning tracking on always starts from the count entered.

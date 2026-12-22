@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -88,7 +89,8 @@ String receiptQrPayload(Receipt receipt, String currencySymbol,
 /// Builds a thermal-receipt-sized PDF for the given receipt.
 ///
 /// [paperWidthMm] should be 80 (standard) or 58 (narrow).
-/// Height is dynamic — sized to fit content, not a fixed page.
+/// The page is exactly as tall as its content. Its height is only known once
+/// the document is saved; use [renderReceipt] to get both.
 Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String currencySymbol, {bool showQrCode = true, String restaurantName = 'QUICKBILL RESTAURANT'}) async {
   final pdf = pw.Document();
   final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(receipt.dateTime);
@@ -303,24 +305,43 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
     ],
   );
 
-  // Use a very tall page and let the content determine actual height.
-  // The printing package will crop to content.
+  // An endless page: the pdf package trims it to the content's height.
   pdf.addPage(
     pw.Page(
       pageFormat: PdfPageFormat(
         paperWidthPt,
-        // Use a generous max height; content will be shorter
-        1000 * PdfPageFormat.mm,
+        double.infinity,
         marginLeft: marginPt,
         marginRight: marginPt,
         marginTop: marginPt,
         marginBottom: marginPt,
       ),
-      build: (pw.Context context) => content,
+      // Never wider than tall: Windows printing would turn such a short
+      // receipt sideways.
+      build: (pw.Context context) => pw.ConstrainedBox(
+        constraints: pw.BoxConstraints(
+            minHeight: paperWidthPt - 2 * marginPt + PdfPageFormat.mm),
+        child: content,
+      ),
     ),
   );
 
   return pdf;
+}
+
+/// A receipt ready to print: the PDF and its real page size. The printer has
+/// to be told this size, because it decides how much paper is fed.
+Future<({Uint8List bytes, PdfPageFormat format})> renderReceipt(
+    Receipt receipt, int paperWidthMm, String currencySymbol,
+    {bool showQrCode = true,
+    String restaurantName = 'QUICKBILL RESTAURANT'}) async {
+  final doc = await buildReceiptPdf(receipt, paperWidthMm, currencySymbol,
+      showQrCode: showQrCode, restaurantName: restaurantName);
+  final bytes = await doc.save();
+  return (
+    bytes: bytes,
+    format: doc.document.pdfPageList.pages.single.pageFormat,
+  );
 }
 
 pw.Widget _dashes(int count, double fontSize) {
