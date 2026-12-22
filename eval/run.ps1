@@ -15,20 +15,27 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
 
-$lic = node eval/make-eval-license.mjs | ConvertFrom-Json
-
-$env:EVAL_LICENSE_PUBLIC_KEY = $lic.publicKey
-$env:PORT = "$Port"
-$env:DAILY_LIMIT_PER_MACHINE = "1000"
-$env:DAILY_LIMIT_GLOBAL = "1000"
-if ($Model) { $env:AI_MODEL = $Model }
-if ($Effort) { $env:AI_EFFORT = $Effort }
-
-$server = Start-Process -FilePath "node" -ArgumentList "--env-file-if-exists=.env", "--import", "tsx", "src/dev-server.ts" -WorkingDirectory "$root\server" `
-  -PassThru -NoNewWindow -RedirectStandardOutput "$root\eval\runs\server.log" -RedirectStandardError "$root\eval\runs\server.err.log"
+# Everything set here is put back at the end, so one run can't change the
+# model, port or folder of whatever you do next in this terminal.
+$vars = "EVAL_LICENSE_PUBLIC_KEY", "PORT", "DAILY_LIMIT_PER_MACHINE", "DAILY_LIMIT_GLOBAL", "AI_MODEL", "AI_EFFORT"
+$saved = @{}
+foreach ($v in $vars) { $saved[$v] = [Environment]::GetEnvironmentVariable($v) }
+$server = $null
+Push-Location $root
 try {
+  $lic = node eval/make-eval-license.mjs | ConvertFrom-Json
+
+  $env:EVAL_LICENSE_PUBLIC_KEY = $lic.publicKey
+  $env:PORT = "$Port"
+  $env:DAILY_LIMIT_PER_MACHINE = "1000"
+  $env:DAILY_LIMIT_GLOBAL = "1000"
+  if ($Model) { $env:AI_MODEL = $Model }
+  if ($Effort) { $env:AI_EFFORT = $Effort }
+
+  $server = Start-Process -FilePath "node" -ArgumentList "--env-file-if-exists=.env", "--import", "tsx", "src/dev-server.ts" -WorkingDirectory "$root\server" `
+    -PassThru -NoNewWindow -RedirectStandardOutput "$root\eval\runs\server.log" -RedirectStandardError "$root\eval\runs\server.err.log"
+
   $ok = $false
   for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
     Start-Sleep -Milliseconds 500
@@ -45,6 +52,10 @@ try {
   flutter test eval/run_eval_test.dart --timeout none -r expanded @defines
 } finally {
   # Stop the server we started.
-  Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
-  Remove-Item Env:EVAL_LICENSE_PUBLIC_KEY -ErrorAction SilentlyContinue
+  if ($server) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+  foreach ($v in $vars) {
+    if ($null -eq $saved[$v]) { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+    else { Set-Item "Env:$v" $saved[$v] }
+  }
+  Pop-Location
 }

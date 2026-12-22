@@ -51,7 +51,7 @@ sequenceDiagram
 | **AI makes up numbers** | System prompt: every number must come from a tool result. Phase 5 evals check numbers against code-computed answers. | Measured, not eliminated: target ≥ 95% correct numbers. |
 | **Server logs leak data** | Logs hold outcome, a salted hash of the machine code, model, stop reason, tool *names*, token counts, cost and time. Never the licence, question, answer or tool results (tested). | — |
 | **Licence private key** | Never in this repository (`.gitignore` blocks `private.key`, `*.pem`, `tool/keygen.dart`). Only the public key is in the app and server. | Stays with the original project. |
-| **Admin actions in the app** | Kitchen and Manage are behind the admin PIN (SHA-256, lockout after 5 tries). | A PIN is not strong authentication; it stops casual staff changes. |
+| **Admin actions in the app** | Kitchen, Manage and Ask are behind the admin PIN (salted PBKDF2; after 5 wrong tries, a lockout that grows up to one hour). | A PIN is not strong authentication; it stops casual staff changes. |
 
 ## Retention
 
@@ -66,5 +66,5 @@ sequenceDiagram
 - [ ] Monthly spend limit set in the Claude Console.
 - [ ] `DAILY_LIMIT_PER_MACHINE` and `DAILY_LIMIT_GLOBAL` set for the pilot size.
 - [x] Phase 4 tool code test passing (no customer columns).
-- [ ] AI screen shows "Don't type customer names or numbers here".
+- [x] The Ask screen asks the owner not to type customer names or numbers.
 - [ ] Owner told what the AI sends and that billing works without it.

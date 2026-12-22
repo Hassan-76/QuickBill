@@ -1,6 +1,6 @@
 # 07 — Runbook
 
-*Status: Phase 0. Only the licensing section is written so far. Install, configuration, server deployment, machine revocation, rollback and the offline test checklist will be added as each phase builds them.*
+*Covers issuing licences, and running, deploying and operating the AI server. The server is not deployed; it runs locally.*
 
 ## Issuing licences
 

@@ -4,6 +4,19 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Delivery, receipts and kitchen (December 2026)
+
+- Checkout: the delivery address stays with the order when the order type is switched back and forth, and clearing the cart also clears the customer fields. Autofill keeps an address the cashier typed. A discount is capped at the bill total.
+- Receipts: long addresses and names wrap, amounts stay on one line at 80 mm and 58 mm, and Urdu names print with joined letters using the PC's own Windows font. Item amounts are shown without the currency; the totals show it.
+- Kitchen: switching an item between dish and deal asks first, and works both ways. A removed ingredient's name can be used again.
+- Manage: Reset to Defaults handles reused ingredient names and confirms the outcome either way.
+- Inventory: turning tracking on always starts from the count entered.
+- History: opens on the current day, and picking a day ends a search.
+- Ask tab: an incomplete reply is left out of the conversation, so the next question starts clean.
+- Prep forecast: uses the last 4 finished days of the same weekday.
+- Closing report: Urdu and Roman Urdu titles for earlier days.
+- `eval/run.ps1` restores the terminal's settings when it finishes.
+
 ### Reliability and polish (December 2026)
 
 - Checkout: a bill is saved together with its stock changes or not at all; the cart is kept and the cashier is told if it wasn't saved. The receipt always opens once a bill is saved.
