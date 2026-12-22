@@ -65,6 +65,15 @@ void main() {
     expect(rice['needed'], closeTo(11 * 0.15, 1e-9));
   });
 
+  test('prep_forecast leaves out today, which is still being sold', () async {
+    await _order(DateTime(2026, 12, 17, 12), {'5': 1});
+    final r = await tools.run('prep_forecast', {'date': '2026-12-24'});
+    expect(r['based_on_days'], isNot(contains('2026-12-17')));
+    expect(r['weeks_used'], 4);
+    final b = (r['dishes'] as List).cast<Map>().firstWhere((d) => d['item_id'] == '5');
+    expect(b['average'], 11.0);
+  });
+
   test('prep_forecast with no history says so', () async {
     final r = await tools.run('prep_forecast', {'date': '2026-12-19'});
     expect(r['weeks_used'], 0);

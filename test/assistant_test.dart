@@ -96,6 +96,37 @@ void main() {
     expect(result['content'], contains('start_date'));
   });
 
+  test('an unfinished reply is left out, so the next question still works', () async {
+    for (final (content, stop) in [
+      (<Map<String, dynamic>>[], 'end_turn'),
+      ([thinking], 'max_tokens'),
+      ([{'type': 'text', 'text': 'Let me check'}, toolUse], 'max_tokens'),
+    ]) {
+      final a = make([
+        (200, _reply([{'type': 'text', 'text': 'One'}], 'end_turn')),
+        (200, _reply(content, stop)),
+        (200, _reply([{'type': 'text', 'text': 'Three'}], 'end_turn')),
+      ]);
+      await a.ask('q1');
+      expect((await a.ask('q2')).errorCode, 'no_answer');
+      expect((await a.ask('q3')).text, 'Three');
+      final last = (sent[2]['messages'] as List).cast<Map>();
+      expect(last.map((m) => m['content']), isNot(contains('q2')));
+      expect(last, hasLength(3));
+    }
+  });
+
+  test('a history the server rejects is dropped and the question asked again', () async {
+    final a = make([
+      (200, _reply([{'type': 'text', 'text': 'One'}], 'end_turn')),
+      (400, {'error': {'code': 'invalid_messages', 'message': 'no'}}),
+      (200, _reply([{'type': 'text', 'text': 'Two'}], 'end_turn')),
+    ]);
+    await a.ask('q1');
+    expect((await a.ask('q2')).text, 'Two');
+    expect((sent[2]['messages'] as List).single['content'], 'q2');
+  });
+
   test('a server error is shown and the turn is undone', () async {
     final a = make([
       (429, {'error': {'code': 'daily_limit', 'message': "Today's AI limit is used up."}}),

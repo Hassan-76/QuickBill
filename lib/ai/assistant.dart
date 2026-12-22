@@ -161,9 +161,16 @@ class Assistant {
           final code = err['code'] as String?;
           // The history grew too big for the server: start over with just
           // this question instead of failing every later one.
+          // The same goes for a history the server or Claude won't accept,
+          // but only on the first step: later steps may already have filed a
+          // suggestion, which asking again would repeat.
           if (allowRetry &&
               turnStart > 0 &&
-              (code == 'too_large' || code == 'conversation_too_long')) {
+              (code == 'too_large' ||
+                  code == 'conversation_too_long' ||
+                  (steps == 1 &&
+                      (code == 'invalid_messages' ||
+                          code == 'ai_rejected_request')))) {
             reset();
             return _ask(q, allowRetry: false);
           }
@@ -190,6 +197,24 @@ class Assistant {
               tools: used, steps: steps, cost: cost, tokens: tokens, model: model);
         }
 
+        final text = content
+            .whereType<Map>()
+            .where((b) => b['type'] == 'text')
+            .map((b) => b['text'] as String)
+            .join('\n')
+            .trim();
+        // Only a complete turn may stay in the history. A reply with no
+        // answer, or one cut off in the middle of a tool call, would make the
+        // server reject every later question.
+        if (stop != 'tool_use' &&
+            (text.isEmpty ||
+                content.any((b) => b is Map && b['type'] == 'tool_use'))) {
+          _rollback(turnStart);
+          return _fail(q, started, 'no_answer',
+              'The assistant did not finish its answer. Please ask again.',
+              tools: used, steps: steps, cost: cost, tokens: tokens, model: model);
+        }
+
         _messages.add({'role': 'assistant', 'content': content});
 
         if (stop == 'tool_use') {
@@ -210,17 +235,10 @@ class Assistant {
           continue;
         }
 
-        final text = content
-            .whereType<Map>()
-            .where((b) => b['type'] == 'text')
-            .map((b) => b['text'] as String)
-            .join('\n')
-            .trim();
-        final answer = text.isEmpty ? '(No answer was given.)' : text;
         final note = stop == 'max_tokens' ? '\n\n(The answer was cut short.)' : '';
         await _log(q, started, 'ok', used, steps, cost, tokens, model);
         return AssistantReply(
-            text: answer + note, toolsUsed: used, steps: steps, costUsd: cost);
+            text: text + note, toolsUsed: used, steps: steps, costUsd: cost);
       }
     } on TimeoutException {
       _rollback(turnStart);

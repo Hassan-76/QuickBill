@@ -81,12 +81,17 @@ class Facts {
   }
 
   /// Average daily quantity of dish [id] (deals expanded) over the same
-  /// weekday in the 4 weeks before [date].
+  /// weekday, using the last 4 such days before both [date] and today
+  /// ([end], which is still being sold).
   double prepAverage(String id, DateTime date) {
     var sum = 0;
     var weeks = 0;
-    for (var w = 1; w <= 4; w++) {
-      final d = DateTime(date.year, date.month, date.day - 7 * w);
+    var last = DateTime(date.year, date.month, date.day - 7);
+    while (!last.isBefore(day(0))) {
+      last = DateTime(last.year, last.month, last.day - 7);
+    }
+    for (var w = 0; w < 4; w++) {
+      final d = DateTime(last.year, last.month, last.day - 7 * w);
       final os = between(d, d).toList();
       if (os.isEmpty) continue;
       weeks++;

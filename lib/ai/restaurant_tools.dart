@@ -613,7 +613,15 @@ class RestaurantTools {
 
   Future<Map<String, Object?>> prepForecast(DateTime date) async {
     final db = await _db;
-    final past = [for (var w = 1; w <= 4; w++) DateTime(date.year, date.month, date.day - 7 * w)];
+    // The last 4 finished days with this weekday. Today is still being sold,
+    // so counting it would pull the average down.
+    final n = _now();
+    final today = DateTime(n.year, n.month, n.day);
+    final past = <DateTime>[];
+    for (var w = 1; past.length < 4; w++) {
+      final d = DateTime(date.year, date.month, date.day - 7 * w);
+      if (d.isBefore(today)) past.add(d);
+    }
     final byDay = await _dishQtyByDay(past);
     final openDays = <String>[];
     for (final d in past) {

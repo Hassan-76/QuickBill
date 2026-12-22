@@ -49,7 +49,7 @@ void main() {
   });
 
   test('Roman Urdu and Urdu use their own labels, same numbers', () async {
-    final r = await ClosingReport.build(DateTime(2026, 12, 17));
+    final r = await ClosingReport.build(DateTime(2026, 12, 17), today: DateTime(2026, 12, 17));
     final roman = r.render(ReportLanguage.romanUrdu, currency: 'Rs.');
     expect(roman, contains('Aaj ka hisaab'));
     expect(roman, contains('Kul sale: *Rs. 3,860*'));
@@ -84,6 +84,9 @@ void main() {
     final later = await ClosingReport.build(DateTime(2026, 12, 17), today: DateTime(2026, 12, 19));
     final text = later.render(ReportLanguage.english, currency: 'Rs.');
     expect(text, contains('*Running low now*'));
+    expect(sameDay.render(ReportLanguage.romanUrdu, currency: 'Rs.'), startsWith('*Aaj ka hisaab*'));
+    expect(later.render(ReportLanguage.romanUrdu, currency: 'Rs.'), startsWith('*Is din ka hisaab*'));
+    expect(later.render(ReportLanguage.urdu, currency: 'Rs.'), startsWith('*اس دن کا حساب*'));
     expect(text, contains('- Burger bun: 3 pcs'));
   });
 }

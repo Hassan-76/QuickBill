@@ -67,7 +67,7 @@ class ClosingReport {
     String money(Object? v) => '$cur ${_group((v as num? ?? 0).round())}';
     final b = StringBuffer();
     final date = '${day.day} ${_months[day.month - 1]} ${day.year}';
-    b.writeln('*${restaurant == null || restaurant.isEmpty ? '' : '$restaurant - '}${l['title']}*');
+    b.writeln('*${restaurant == null || restaurant.isEmpty ? '' : '$restaurant - '}${l[isToday ? 'title' : 'titlePast']}*');
     b.writeln(date);
     b.writeln();
     if (orders == 0) {
@@ -128,6 +128,7 @@ class ClosingReport {
   static const _labels = {
     ReportLanguage.english: {
       'title': 'Daily closing',
+      'titlePast': 'Daily closing',
       'none': 'No orders on this day.',
       'revenue': 'Sales',
       'orders': 'Orders',
@@ -143,6 +144,7 @@ class ClosingReport {
     },
     ReportLanguage.romanUrdu: {
       'title': 'Aaj ka hisaab',
+      'titlePast': 'Is din ka hisaab',
       'none': 'Is din koi order nahi hua.',
       'revenue': 'Kul sale',
       'orders': 'Orders',
@@ -158,6 +160,7 @@ class ClosingReport {
     },
     ReportLanguage.urdu: {
       'title': 'آج کا حساب',
+      'titlePast': 'اس دن کا حساب',
       'none': 'اس دن کوئی آرڈر نہیں ہوا۔',
       'revenue': 'کل سیل',
       'orders': 'آرڈرز',
