@@ -8,10 +8,41 @@ import '../providers/receipt_provider.dart';
 import '../providers/settings_provider.dart';
 import 'receipt_screen.dart';
 
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   final String restaurantName;
 
   const HistoryScreen({super.key, this.restaurantName = 'QuickBill'});
+
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  final _searchController = TextEditingController();
+
+  String get restaurantName => widget.restaurantName;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ReceiptProvider>().openHistory().catchError(
+          (Object e) => debugPrint('Refreshing history failed: $e'));
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Picking a day ends any search, so the list, header and totals agree.
+  void _viewDate(ReceiptProvider provider, DateTime date) {
+    _searchController.clear();
+    provider.viewDate(date);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,8 +78,7 @@ class HistoryScreen extends StatelessWidget {
                       IconButton(
                         icon: const Icon(Icons.chevron_left),
                         onPressed: () {
-                          final prevDate = viewingDate.subtract(const Duration(days: 1));
-                          provider.loadReceiptsForDate(prevDate);
+                          _viewDate(provider, DateTime(viewingDate.year, viewingDate.month, viewingDate.day - 1));
                         },
                       ),
                       TextButton.icon(
@@ -60,8 +90,8 @@ class HistoryScreen extends StatelessWidget {
                             lastDate: DateTime.now(),
                           );
                           
-                          if (picked != null) {
-                            provider.loadReceiptsForDate(picked);
+                          if (picked != null && mounted) {
+                            _viewDate(provider, picked);
                           }
                         },
                         icon: Icon(Icons.calendar_month, size: 20, color: cs.onSurface),
@@ -78,8 +108,7 @@ class HistoryScreen extends StatelessWidget {
                             onPressed: isToday
                                 ? null
                                 : () {
-                                    final nextDate = viewingDate.add(const Duration(days: 1));
-                                    provider.loadReceiptsForDate(nextDate);
+                                    _viewDate(provider, DateTime(viewingDate.year, viewingDate.month, viewingDate.day + 1));
                                   },
                           ),
                           IconButton(
@@ -117,6 +146,7 @@ class HistoryScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   // Search Bar
                   TextField(
+                    controller: _searchController,
                     onChanged: (value) => provider.search(value),
                     decoration: InputDecoration(
                       hintText: 'Search by Receipt #, Customer, or Order #',

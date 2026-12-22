@@ -8,7 +8,12 @@ class ReceiptProvider with ChangeNotifier {
   Map<String, dynamic> _todaySummary = {'count': 0, 'revenue': 0.0};
   
   // Tracks the currently viewed date in History Screen (defaults to today)
-  DateTime _viewingDate = DateTime.now();
+  late DateTime _viewingDate;
+
+  // True while History shows the current day, so it can move on at midnight
+  // instead of staying on the day the app was started.
+  bool _followsToday = true;
+  final DateTime Function() _now;
 
   bool _isSearching = false;
   List<Receipt> _searchResults = [];
@@ -19,10 +24,11 @@ class ReceiptProvider with ChangeNotifier {
   bool get isSearching => _isSearching;
   List<Receipt> get searchResults => _searchResults;
 
-  ReceiptProvider() {
+  ReceiptProvider({DateTime Function()? now}) : _now = now ?? DateTime.now {
+    _viewingDate = _now();
     // Startup load: an unreadable row must not crash the app; History shows
     // what loads and the error is logged.
-    loadReceiptsForDate(DateTime.now()).catchError(
+    loadReceiptsForDate(_viewingDate).catchError(
       (Object e) => debugPrint('Loading today\'s history failed: $e'),
     );
   }
@@ -34,6 +40,26 @@ class ReceiptProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Shows [date]'s orders, leaving any search.
+  Future<void> viewDate(DateTime date) async {
+    _followsToday = _sameDay(date, _now());
+    await search('');
+    await loadReceiptsForDate(date);
+  }
+
+  /// Called when History opens: its search box starts empty, so an earlier
+  /// search is dropped, and "today" moves on if midnight has passed.
+  Future<void> openHistory() async {
+    await search('');
+    final now = _now();
+    if (_followsToday && !_sameDay(_viewingDate, now)) {
+      await loadReceiptsForDate(now);
+    }
+  }
+
   /// Saves a finished order with its stock deduction in one transaction
   /// (see OrderService) and returns the saved receipt (its ID may differ
   /// if the generated one was already taken).
@@ -43,9 +69,7 @@ class ReceiptProvider with ChangeNotifier {
   /// reported as a failed save (that would invite a duplicate retry).
   Future<Receipt> placeOrder(Receipt receipt) async {
     final saved = await OrderService.placeOrder(receipt);
-    if (saved.dateTime.year == _viewingDate.year &&
-        saved.dateTime.month == _viewingDate.month &&
-        saved.dateTime.day == _viewingDate.day) {
+    if (_sameDay(saved.dateTime, _viewingDate)) {
       try {
         await loadReceiptsForDate(_viewingDate);
       } catch (e) {
