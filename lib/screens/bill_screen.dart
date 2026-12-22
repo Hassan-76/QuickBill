@@ -35,25 +35,73 @@ class _BillScreenState extends State<BillScreen> {
   Timer? _debounce;
   // Blocks double-taps from saving the same order twice.
   bool _isPlacingOrder = false;
+  late final CartProvider _cart;
+  // The last address filled in from an earlier order, so a corrected phone
+  // number can replace it but never an address the cashier typed.
+  String? _autofilledAddress;
 
   @override
   void initState() {
     super.initState();
-    final cart = context.read<CartProvider>();
+    final cart = _cart = context.read<CartProvider>();
     _taxController.text = cart.taxRate == 0 ? '0' : cart.taxRate.toString();
     _serviceController.text = cart.serviceChargeRate == 0
         ? '0'
         : cart.serviceChargeRate.toString();
-    if (cart.discountAmount > 0) {
-      _discountController.text = cart.discountAmount.toStringAsFixed(2);
+    if (cart.enteredDiscount > 0) {
+      _discountController.text = cart.enteredDiscount.toStringAsFixed(2);
     }
     _customerNameController.text = cart.customerName;
     _customerContactController.text = cart.customerContact;
     _customerAddressController.text = cart.customerAddress;
+    cart.addListener(_syncFromCart);
+  }
+
+  /// Keeps the fields showing exactly what the order holds, for example when
+  /// the cart is cleared from the order panel or after checkout. Typing goes
+  /// to the cart first, so this never changes a field being edited.
+  void _syncFromCart() {
+    void sync(TextEditingController c, String value) {
+      if (c.text != value) c.text = value;
+    }
+
+    sync(_customerNameController, _cart.customerName);
+    sync(_customerContactController, _cart.customerContact);
+    sync(_customerAddressController, _cart.customerAddress);
+    if (_cart.enteredDiscount == 0 &&
+        (double.tryParse(_discountController.text) ?? 0) > 0) {
+      _discountController.clear();
+    }
+  }
+
+  /// Fills the delivery address from the customer's last order.
+  Future<void> _autofillAddress(String contact) async {
+    final address = await DatabaseHelper.instance.getAddressForContact(contact);
+    // Only delivery orders use an address, and the number may have changed
+    // while this was loading.
+    if (!mounted ||
+        _cart.orderType != OrderType.delivery ||
+        _cart.customerContact != contact) {
+      return;
+    }
+    final current = _cart.customerAddress;
+    if (current.trim().isNotEmpty && current != _autofilledAddress) return;
+    final found = address ?? '';
+    _autofilledAddress = found.isEmpty ? null : found;
+    if (found == current) return;
+    _cart.setCustomerAddress(found);
+    if (found.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Address autofilled for $contact'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
   void dispose() {
+    _cart.removeListener(_syncFromCart);
     _taxController.dispose();
     _serviceController.dispose();
     _discountController.dispose();
@@ -230,28 +278,7 @@ class _BillScreenState extends State<BillScreen> {
                               _debounce?.cancel();
                               _debounce = Timer(
                                 const Duration(milliseconds: 500),
-                                () async {
-                                  final address = await DatabaseHelper.instance
-                                      .getAddressForContact(val);
-                                  if (!context.mounted) return;
-                                  // Only delivery orders keep an address, so
-                                  // don't attach one to dine-in or takeaway.
-                                  if (cart.orderType != OrderType.delivery) {
-                                    return;
-                                  }
-                                  if (address != null && address.isNotEmpty) {
-                                    _customerAddressController.text = address;
-                                    cart.setCustomerAddress(address);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Address autofilled for $val',
-                                        ),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                  }
-                                },
+                                () => _autofillAddress(val),
                               );
                             },
                           ),

@@ -38,7 +38,14 @@ class CartProvider with ChangeNotifier {
   String get orderType => _orderType;
   double get taxRate => _taxRate;
   double get serviceChargeRate => _serviceChargeRate;
-  double get discountAmount => _discountAmount;
+
+  /// The discount as typed. It stays as entered while items are added, but
+  /// only [discountAmount] is taken off the bill.
+  double get enteredDiscount => _discountAmount;
+
+  /// The discount given: never more than the bill itself.
+  double get discountAmount => _discountAmount.clamp(
+      0.0, subtotal + taxAmount + serviceChargeAmount).toDouble();
   String get paymentMethod => _paymentMethod;
 
   int get totalItemCount => _items.fold(0, (sum, item) => sum + item.quantity);
@@ -48,7 +55,7 @@ class CartProvider with ChangeNotifier {
   double get taxAmount => subtotal * (_taxRate / 100);
   double get serviceChargeAmount => subtotal * (_serviceChargeRate / 100);
   double get grandTotal =>
-      (subtotal + taxAmount + serviceChargeAmount - _discountAmount)
+      (subtotal + taxAmount + serviceChargeAmount - discountAmount)
           .clamp(0, double.infinity);
 
   /// Adds one of [menuItem]. Stock never blocks a sale (ADR-002); callers
@@ -116,9 +123,8 @@ class CartProvider with ChangeNotifier {
     if (_orderType != OrderType.dineIn) {
       _tableNumber = '';
     }
-    if (_orderType != OrderType.delivery) {
-      _customerAddress = '';
-    }
+    // The address stays in the cart so switching back to Delivery keeps it;
+    // [generateReceipt] leaves it off every other order type.
     notifyListeners();
   }
 
@@ -179,12 +185,13 @@ class CartProvider with ChangeNotifier {
       taxAmount: taxAmount,
       serviceChargeRate: _serviceChargeRate,
       serviceChargeAmount: serviceChargeAmount,
-      discountAmount: _discountAmount,
+      discountAmount: discountAmount,
       grandTotal: grandTotal,
       paymentMethod: _paymentMethod,
       customerName: _customerName,
       customerContact: _customerContact,
-      customerAddress: _customerAddress,
+      customerAddress:
+          _orderType == OrderType.delivery ? _customerAddress.trim() : '',
       orderType: _orderType,
     );
   }
