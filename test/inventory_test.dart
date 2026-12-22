@@ -159,8 +159,6 @@ void main() {
       expect(transactions.first['type'], 'restock');
       expect(transactions.first['quantity'], 25);
       expect(transactions.first['newStock'], 25);
-
-      await dbHelper.deleteInventoryForItem(testItemId);
     });
 
     test('updateStock adjusts stock level and records audit trail', () async {
@@ -189,8 +187,6 @@ void main() {
       expect(transactions.first['quantity'], -3);
       expect(transactions.first['previousStock'], 18);
       expect(transactions.first['newStock'], 15);
-
-      await dbHelper.deleteInventoryForItem(testItemId);
     });
   });
 

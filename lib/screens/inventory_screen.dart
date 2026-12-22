@@ -273,7 +273,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
       final stock = result;
       final provider = context.read<InventoryProvider>();
 
-      if (stock > 0) {
+      // A count of 0 also has to replace whatever was counted before.
+      if (stock > 0 || item.currentStock != 0) {
         await provider.adjustStock(item.menuItemId, stock,
             note: 'Initial inventory on tracking enable');
       }

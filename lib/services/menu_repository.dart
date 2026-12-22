@@ -3,6 +3,7 @@ import '../data/default_menu.dart';
 import '../data/starter_kitchen.dart';
 import '../models/menu_item.dart';
 import 'database_helper.dart';
+import 'kitchen_repository.dart';
 import 'schema_v7.dart';
 
 /// The menu, stored in SQLite (ADR-003).
@@ -161,6 +162,7 @@ class MenuRepository {
             whereArgs: [s.$2, s.$1],
             limit: 1);
         if (clash.isNotEmpty) continue;
+        await KitchenRepository.freeRemovedName(txn, s.$2, forId: s.$1);
         await txn.update('ingredients', {'name': s.$2, 'is_active': 1},
             where: 'id = ?', whereArgs: [s.$1]);
       }

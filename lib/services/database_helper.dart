@@ -393,17 +393,20 @@ class DatabaseHelper {
     bool trackStock = true,
   }) async {
     final db = await instance.database;
-    final existing = await db.query(
-      'inventory',
-      where: 'menuItemId = ?',
-      whereArgs: [menuItemId],
-      limit: 1,
-    );
+    // Check and insert in one transaction: calls made at the same time run
+    // one after the other, so an item never gets two rows.
+    await db.transaction((txn) async {
+      final existing = await txn.query(
+        'inventory',
+        where: 'menuItemId = ?',
+        whereArgs: [menuItemId],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) return;
 
-    if (existing.isEmpty) {
       final id = const Uuid().v4();
       final nowIso = DateTime.now().toIso8601String();
-      await db.insert('inventory', {
+      await txn.insert('inventory', {
         'id': id,
         'menuItemId': menuItemId,
         'currentStock': initialStock,
@@ -413,7 +416,7 @@ class DatabaseHelper {
       });
 
       if (initialStock > 0) {
-        await db.insert('stock_transactions', {
+        await txn.insert('stock_transactions', {
           'id': const Uuid().v4(),
           'inventoryId': id,
           'menuItemId': menuItemId,
@@ -425,7 +428,7 @@ class DatabaseHelper {
           'createdAt': nowIso,
         });
       }
-    }
+    });
   }
 
   /// Retrieves the inventory record for a specific menu item.
@@ -576,20 +579,5 @@ class DatabaseHelper {
       limit: limit,
     );
     return results.map((m) => Map<String, dynamic>.from(m)).toList();
-  }
-
-  /// Cleans up inventory data if a menu item is permanently removed.
-  Future<void> deleteInventoryForItem(String menuItemId) async {
-    final db = await instance.database;
-    await db.delete(
-      'stock_transactions',
-      where: 'menuItemId = ?',
-      whereArgs: [menuItemId],
-    );
-    await db.delete(
-      'inventory',
-      where: 'menuItemId = ?',
-      whereArgs: [menuItemId],
-    );
   }
 }

@@ -784,26 +784,62 @@ class _RecipeEditorDialogState extends State<RecipeEditorDialog> {
   }
 
   Future<void> _convertToDeal() async {
+    final ok = await _confirmConvert(
+      context,
+      title: 'Make "${widget.item.name}" a deal?',
+      message: _lines.isEmpty
+          ? 'You choose what the deal contains next.'
+          : 'Its recipe will be removed. A deal uses the recipes of the items '
+              'inside it, which you choose next.',
+      action: 'Make it a deal',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _saving = true);
     final menu = context.read<MenuProvider>();
     final kitchen = context.read<KitchenProvider>();
     final nav = Navigator.of(context);
-    await kitchen.setRecipe(widget.item.id, {});
-    await menu.updateItem(
-      id: widget.item.id,
-      name: widget.item.name,
-      price: widget.item.price,
-      category: widget.item.category,
-      itemType: MenuItemType.deal,
-    );
-    await kitchen.reload();
+    try {
+      await kitchen.convertToDeal(widget.item.id);
+      await menu.reload();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _snack(context, _errorText(e), error: true);
+      }
+      return;
+    }
+    if (!mounted) return;
     final updated = menu.byId(widget.item.id);
     nav.pop();
-    if (updated != null && mounted) {
+    if (updated != null) {
       await showDialog<void>(
           context: nav.context, builder: (_) => DealEditorDialog(item: updated));
     }
   }
 }
+
+/// Asks before switching an item between dish and deal.
+Future<bool> _confirmConvert(BuildContext context,
+        {required String title,
+        required String message,
+        required String action}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              key: const Key('confirmConvert'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(action)),
+        ],
+      ),
+    ) ??
+    false;
 
 /// Edit what a deal contains.
 class DealEditorDialog extends StatefulWidget {
@@ -921,10 +957,39 @@ class _DealEditorDialogState extends State<DealEditorDialog> {
       ),
       actions: [
         TextButton(
+          onPressed: _saving ? null : _convertToDish,
+          child: const Text('Make this a dish'),
+        ),
+        TextButton(
             onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
       ],
     );
+  }
+
+  Future<void> _convertToDish() async {
+    final ok = await _confirmConvert(
+      context,
+      title: 'Make "${widget.item.name}" a dish?',
+      message: _parts.isEmpty
+          ? 'You can add a recipe to it afterwards.'
+          : 'Its list of contents will be removed. You can add a recipe to it '
+              'afterwards.',
+      action: 'Make it a dish',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _saving = true);
+    final menu = context.read<MenuProvider>();
+    try {
+      await context.read<KitchenProvider>().convertToDish(widget.item.id);
+      await menu.reload();
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _snack(context, _errorText(e), error: true);
+      }
+    }
   }
 
   Future<void> _save() async {

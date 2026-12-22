@@ -537,7 +537,21 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
     if (confirmed == true && mounted) {
       _pendingChanges.value = {};
       final menuProvider = context.read<MenuProvider>();
-      await menuProvider.resetToDefaults();
+      try {
+        await menuProvider.resetToDefaults();
+      } catch (e) {
+        debugPrint('Reset to defaults failed: $e');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+                'The menu was not reset; nothing changed. Please try again.'),
+            backgroundColor: Colors.red.shade700,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
       if (!mounted) return;
       final cats = menuProvider.categories;
       setState(() {

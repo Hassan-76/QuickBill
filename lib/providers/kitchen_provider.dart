@@ -117,6 +117,16 @@ class KitchenProvider with ChangeNotifier {
     await reload();
   }
 
+  Future<void> convertToDeal(String menuItemId) async {
+    await KitchenRepository.convertToDeal(menuItemId);
+    await reload();
+  }
+
+  Future<void> convertToDish(String menuItemId) async {
+    await KitchenRepository.convertToDish(menuItemId);
+    await reload();
+  }
+
   Future<List<IngredientTransaction>> history(String ingredientId) =>
       KitchenRepository.history(ingredientId);
 }

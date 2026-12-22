@@ -119,12 +119,23 @@ void main() {
       expect(cart.items.single.quantity, 3);
     });
 
-    test('switching away from Delivery clears the address', () {
+    test('only delivery orders carry the address; it survives a switch', () {
       final cart = CartProvider();
       cart.setOrderType('Delivery');
       cart.setCustomerAddress('House 1, Street 2');
       cart.setOrderType('Takeaway');
-      expect(cart.customerAddress, isEmpty);
+      expect(cart.generateReceipt().customerAddress, isEmpty);
+      cart.setOrderType('Delivery');
+      expect(cart.generateReceipt().customerAddress, 'House 1, Street 2');
+    });
+
+    test('the discount given never exceeds the bill', () {
+      final cart = CartProvider()..addItem(_item('a', 1000));
+      cart.setDiscountAmount(5000);
+      expect(cart.grandTotal, 0);
+      expect(cart.generateReceipt().discountAmount, 1000);
+      cart.addItem(_item('b', 9000));
+      expect(cart.generateReceipt().discountAmount, 5000, reason: 'as typed');
     });
 
     test('clearCart resets order data but keeps tax and service rates', () {
@@ -275,17 +286,21 @@ void main() {
       expect(inv!['currentStock'], 4);
     });
 
+    test('calls made at the same time create one row', () async {
+      final id = 'par-${const Uuid().v4()}';
+      await Future.wait([
+        for (var i = 0; i < 5; i++)
+          DatabaseHelper.instance.initInventoryForItem(id, initialStock: 3),
+      ]);
+      final rows = (await DatabaseHelper.instance.getAllInventory())
+          .where((r) => r['menuItemId'] == id);
+      expect(rows, hasLength(1));
+      expect(await DatabaseHelper.instance.getStockTransactions(id), hasLength(1));
+    });
+
     test('zero initial stock logs no restock transaction', () async {
       final id = 'zero-${const Uuid().v4()}';
       await DatabaseHelper.instance.initInventoryForItem(id, initialStock: 0);
-      expect(await DatabaseHelper.instance.getStockTransactions(id), isEmpty);
-    });
-
-    test('deleteInventoryForItem removes row and its history', () async {
-      final id = 'del-${const Uuid().v4()}';
-      await DatabaseHelper.instance.initInventoryForItem(id, initialStock: 3);
-      await DatabaseHelper.instance.deleteInventoryForItem(id);
-      expect(await DatabaseHelper.instance.getInventory(id), isNull);
       expect(await DatabaseHelper.instance.getStockTransactions(id), isEmpty);
     });
   });

@@ -43,12 +43,7 @@ class KitchenRepository {
     final id = 'ing-${const Uuid().v4().substring(0, 8)}';
     final now = DateTime.now().toIso8601String();
     await db.transaction((txn) async {
-      // A previously removed ingredient with the same name blocks the UNIQUE
-      // index; rename it out of the way.
-      await txn.rawUpdate(
-          "UPDATE ingredients SET name = name || ' (removed ' || id || ')' "
-          'WHERE name = ? COLLATE NOCASE AND is_active = 0',
-          [clean]);
+      await freeRemovedName(txn, clean, forId: id);
       await txn.insert('ingredients', {
         'id': id,
         'name': clean,
@@ -75,6 +70,16 @@ class KitchenRepository {
         costPerUnit: costPerUnit);
   }
 
+  /// Names are unique across active and removed ingredients. Renames any
+  /// removed one called [name] to "X (removed ing-...)" so that [forId] can
+  /// use the name.
+  static Future<void> freeRemovedName(DatabaseExecutor ex, String name,
+          {required String forId}) =>
+      ex.rawUpdate(
+          "UPDATE ingredients SET name = name || ' (removed ' || id || ')' "
+          'WHERE name = ? COLLATE NOCASE AND is_active = 0 AND id != ?',
+          [name, forId]);
+
   /// Edits name, unit, threshold and cost. Stock changes go through
   /// [restock] / [adjust] so they're recorded in the ledger.
   static Future<void> updateIngredient({
@@ -91,17 +96,20 @@ class KitchenRepository {
         where: 'name = ? COLLATE NOCASE AND id != ? AND is_active = 1',
         whereArgs: [clean, id]);
     if (dup.isNotEmpty) throw ArgumentError('"$clean" already exists');
-    await db.update(
-        'ingredients',
-        {
-          'name': clean,
-          'unit': unit,
-          'low_stock_threshold': lowStockThreshold,
-          'cost_per_unit': costPerUnit,
-          'updated_at': DateTime.now().toIso8601String(),
-        },
-        where: 'id = ?',
-        whereArgs: [id]);
+    await db.transaction((txn) async {
+      await freeRemovedName(txn, clean, forId: id);
+      await txn.update(
+          'ingredients',
+          {
+            'name': clean,
+            'unit': unit,
+            'low_stock_threshold': lowStockThreshold,
+            'cost_per_unit': costPerUnit,
+            'updated_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [id]);
+    });
   }
 
   /// Hides an ingredient and removes it from recipes. History is kept.
@@ -266,6 +274,40 @@ class KitchenRepository {
       }
     });
   }
+
+  /// Turns a dish into a deal with no contents yet. Its recipe is removed,
+  /// since a deal uses the recipes of what it contains. Throws
+  /// [ArgumentError] if the dish is inside another deal.
+  static Future<void> convertToDeal(String id) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      final inside = await txn.rawQuery('''
+        SELECT d.name FROM deal_items di JOIN menu_items d ON d.id = di.deal_id
+        WHERE di.menu_item_id = ? AND d.is_active = 1 LIMIT 1
+      ''', [id]);
+      if (inside.isNotEmpty) {
+        throw ArgumentError('This is part of "${inside.first['name']}". '
+            'Take it out of that deal first');
+      }
+      await txn.delete('recipe_items', where: 'menu_item_id = ?', whereArgs: [id]);
+      await _setType(txn, id, MenuItemType.deal);
+    });
+  }
+
+  /// Turns a deal back into a dish. Its contents are removed; the owner adds
+  /// a recipe again if it needs one.
+  static Future<void> convertToDish(String id) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.delete('deal_items', where: 'deal_id = ?', whereArgs: [id]);
+      await _setType(txn, id, MenuItemType.dish);
+    });
+  }
+
+  static Future<void> _setType(DatabaseExecutor ex, String id, String type) =>
+      ex.update('menu_items',
+          {'item_type': type, 'updated_at': DateTime.now().toIso8601String()},
+          where: 'id = ?', whereArgs: [id]);
 
   // -------------------------------------------------------------------------
   // Cost
