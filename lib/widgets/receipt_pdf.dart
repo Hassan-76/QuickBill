@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/order_options.dart';
 import '../models/receipt.dart';
+import 'receipt_fonts.dart';
 
 /// The licence holder's name as printed on receipts. Licences issued with a
 /// generic "Khata App" suffix have it removed.
@@ -106,17 +108,37 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
   final double grandTotalSize = isNarrow ? 12 : 14;
   final double qrSize = isNarrow ? 90 : 120;
   final double qtyColW = isNarrow ? 20 : 25;
-  final double priceColW = isNarrow ? 34 : 40;
-  final double totalColW = isNarrow ? 38 : 44;
+  // Item amounts are printed without the currency (the totals below show it)
+  // and each column is as wide as its longest amount, so every price stays on
+  // one line. Courier letters are all 0.6 of the font size wide.
+  double colWidth(double min, Iterable<double> amounts) => amounts.fold(
+      min, (w, a) => math.max(w, a.toStringAsFixed(2).length * bodySize * 0.6 + 1));
+  final double priceColW =
+      colWidth(isNarrow ? 34 : 40, receipt.items.map((i) => i.menuItem.price));
+  final double totalColW =
+      colWidth(isNarrow ? 38 : 44, receipt.items.map((i) => i.lineTotal));
   final int dashCount = isNarrow ? 36 : 48;
+
+  final printed = [
+    displayTitle,
+    currencySymbol,
+    receipt.customerName,
+    receipt.customerContact,
+    receipt.customerAddress,
+    for (final i in receipt.items) i.menuItem.name,
+  ];
+  final fallback = await receiptFallbackFonts(printed);
+  final fallbackBold = await receiptFallbackFonts(printed, bold: true);
 
   // Use Courier (monospace) for that authentic thermal-receipt look
   final monoStyle = pw.TextStyle(
     font: pw.Font.courier(),
+    fontFallback: fallback,
     fontSize: bodySize,
   );
   final monoBold = pw.TextStyle(
     font: pw.Font.courierBold(),
+    fontFallback: fallbackBold,
     fontSize: bodySize,
   );
   final monoSmall = pw.TextStyle(
@@ -130,9 +152,8 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
     children: [
       // Header
       pw.Center(
-        child: pw.Text(displayTitle,
-            style: pw.TextStyle(
-                font: pw.Font.courierBold(), fontSize: titleSize)),
+        child: _anyText(displayTitle, monoBold.copyWith(fontSize: titleSize),
+            align: pw.TextAlign.center),
       ),
       pw.SizedBox(height: 2),
       pw.Center(
@@ -197,7 +218,7 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
           padding: const pw.EdgeInsets.symmetric(vertical: 1),
           child: pw.Row(children: [
             pw.Expanded(
-              child: pw.Text(name, style: monoStyle),
+              child: _anyText(name, monoStyle, align: pw.TextAlign.left),
             ),
             pw.SizedBox(
                 width: qtyColW,
@@ -206,13 +227,13 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
             pw.SizedBox(
                 width: priceColW,
                 child: pw.Text(
-                    '$currencySymbol${item.menuItem.price.toStringAsFixed(2)}',
+                    item.menuItem.price.toStringAsFixed(2),
                     style: monoStyle,
                     textAlign: pw.TextAlign.right)),
             pw.SizedBox(
                 width: totalColW,
                 child: pw.Text(
-                    '$currencySymbol${item.lineTotal.toStringAsFixed(2)}',
+                    item.lineTotal.toStringAsFixed(2),
                     style: monoStyle,
                     textAlign: pw.TextAlign.right)),
           ]),
@@ -223,33 +244,28 @@ Future<pw.Document> buildReceiptPdf(Receipt receipt, int paperWidthMm, String cu
       pw.SizedBox(height: 3),
 
       // Totals
-      _totalRow('Subtotal', receipt.subtotal, totalLabelSize, currencySymbol),
+      _totalRow('Subtotal', receipt.subtotal, totalLabelSize, currencySymbol, fallback),
       if (receipt.taxRate > 0)
         _totalRow('Tax (${receipt.taxRate}%)', receipt.taxAmount,
-            totalLabelSize, currencySymbol),
+            totalLabelSize, currencySymbol, fallback),
       if (receipt.serviceChargeRate > 0)
         _totalRow(
             'Service (${receipt.serviceChargeRate}%)',
             receipt.serviceChargeAmount,
-            totalLabelSize, currencySymbol),
+            totalLabelSize, currencySymbol, fallback),
       if (receipt.discountAmount > 0)
-        _totalRow('Discount', -receipt.discountAmount, totalLabelSize, currencySymbol),
+        _totalRow('Discount', -receipt.discountAmount, totalLabelSize, currencySymbol, fallback),
       pw.SizedBox(height: 3),
       _dashes(dashCount, bodySize),
       pw.SizedBox(height: 4),
 
       // Grand total
       pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text('GRAND TOTAL',
-              style: pw.TextStyle(
-                  font: pw.Font.courierBold(),
-                  fontSize: grandTotalSize)),
-          pw.Text('$currencySymbol${receipt.grandTotal.toStringAsFixed(2)}',
-              style: pw.TextStyle(
-                  font: pw.Font.courierBold(),
-                  fontSize: grandTotalSize)),
+              style: monoBold.copyWith(fontSize: grandTotalSize)),
+          _amount('$currencySymbol${receipt.grandTotal.toStringAsFixed(2)}',
+              monoBold.copyWith(fontSize: grandTotalSize)),
         ],
       ),
       pw.SizedBox(height: 8),
@@ -315,28 +331,61 @@ pw.Widget _dashes(int count, double fontSize) {
   );
 }
 
+/// Text the user typed, in any script.
+///
+/// Text with Urdu in it is laid out right to left and set entirely in the
+/// Urdu-capable font: a fallback font is applied letter by letter, which
+/// would print the letters separately instead of joined.
+pw.Widget _anyText(String text, pw.TextStyle style,
+    {required pw.TextAlign align}) {
+  if (!hasUrdu(text)) return pw.Text(text, style: style, textAlign: align);
+  final fonts = style.fontFallback;
+  return pw.Text(text,
+      style: fonts.isEmpty
+          ? style
+          : pw.TextStyle(font: fonts.first, fontSize: style.fontSize),
+      textAlign: align,
+      textDirection: pw.TextDirection.rtl);
+}
+
+/// An amount at the right edge, made smaller only if it wouldn't fit.
+pw.Widget _amount(String text, pw.TextStyle style) => pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.only(left: 6),
+        alignment: pw.Alignment.centerRight,
+        child: pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text(text, style: style, maxLines: 1),
+        ),
+      ),
+    );
+
 pw.Widget _infoRow(String label, String value, pw.TextStyle style) {
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 1),
     child: pw.Row(
-      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(label, style: style),
-        pw.Text(value, style: style),
+        pw.SizedBox(width: 8),
+        // Long values (an address) wrap onto as many lines as they need.
+        pw.Expanded(child: _anyText(value, style, align: pw.TextAlign.right)),
       ],
     ),
   );
 }
 
-pw.Widget _totalRow(String label, double amount, double fontSize, String currencySymbol) {
-  final style = pw.TextStyle(font: pw.Font.courier(), fontSize: fontSize);
+pw.Widget _totalRow(String label, double amount, double fontSize, String currencySymbol,
+    List<pw.Font> fallback) {
+  final style = pw.TextStyle(
+      font: pw.Font.courier(), fontFallback: fallback, fontSize: fontSize);
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 1),
     child: pw.Row(
-      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
         pw.Text(label, style: style),
-        pw.Text('$currencySymbol${amount.toStringAsFixed(2)}', style: style),
+        _amount('$currencySymbol${amount.toStringAsFixed(2)}', style),
       ],
     ),
   );

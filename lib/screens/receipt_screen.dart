@@ -226,12 +226,18 @@ class ReceiptScreen extends StatelessWidget {
                                 style: GoogleFonts.outfit(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w800)),
-                            Text(
-                              '$currencySymbol${receipt.grandTotal.toStringAsFixed(2)}',
-                              style: GoogleFonts.inter(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: cs.primary),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '$currencySymbol${receipt.grandTotal.toStringAsFixed(2)}',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                      color: cs.primary),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -385,14 +391,18 @@ class ReceiptScreen extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
               style: GoogleFonts.inter(
                   fontSize: 11, color: Colors.grey.shade600)),
-          Text(value,
-              style:
-                  GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: GoogleFonts.inter(
+                    fontSize: 11, fontWeight: FontWeight.w600)),
+          ),
         ],
       ),
     );
