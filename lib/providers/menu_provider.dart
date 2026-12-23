@@ -17,6 +17,10 @@ class MenuProvider with ChangeNotifier {
     ready = reload();
   }
 
+  /// Why the last load failed, or null. The menu loaded before it is kept.
+  Object? get loadError => _loadError;
+  Object? _loadError;
+
   List<MenuItem> get items => _items;
 
   /// Categories with items first (in menu order), then empty categories.
@@ -44,8 +48,10 @@ class MenuProvider with ChangeNotifier {
     try {
       _items = await MenuRepository.activeItems();
       _categories = await MenuRepository.categories();
+      _loadError = null;
     } catch (e) {
       debugPrint('Error loading menu: $e');
+      _loadError = e;
     }
     notifyListeners();
   }

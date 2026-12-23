@@ -10,6 +10,7 @@ import '../models/receipt.dart';
 import 'order_service.dart';
 import 'schema_v7.dart';
 import 'schema_v8.dart';
+import 'schema_v9.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -18,7 +19,7 @@ class DatabaseHelper {
   DatabaseHelper._init();
 
   /// Current schema version. See `onUpgrade` and lib/services/schema_v7.dart.
-  static const int schemaVersion = 8;
+  static const int schemaVersion = 9;
 
   /// Opens the database once. Concurrent first callers share one open.
   /// A failed open (for example the file was locked) is forgotten, so the
@@ -85,7 +86,16 @@ class DatabaseHelper {
     return await openDatabase(
       path,
       version: schemaVersion,
+      // Wait for another program's write (a backup, a second copy of the app)
+      // instead of failing the sale at once.
+      onConfigure: (db) => db.rawQuery('PRAGMA busy_timeout = 5000'),
       onCreate: _createDB,
+      // Opening newer data with an older app could damage it, so refuse. The
+      // file is left as it was.
+      onDowngrade: (db, oldVersion, newVersion) => throw StateError(
+          'This data was saved by a newer version of QuickBill '
+          '(data version $oldVersion, this app reads up to $newVersion). '
+          'Please install the latest version.'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           try {
@@ -212,6 +222,9 @@ class DatabaseHelper {
         if (oldVersion < 8) {
           await createV8Tables(db);
         }
+        if (oldVersion < 9) {
+          await createV9Indexes(db);
+        }
       },
     );
   }
@@ -272,6 +285,7 @@ class DatabaseHelper {
     await createV7Tables(db);
     await importOrSeedMenu(db);
     await createV8Tables(db);
+    await createV9Indexes(db);
   }
 
   // ===========================================================================
@@ -374,16 +388,36 @@ class DatabaseHelper {
   }
 
   List<Receipt> _mapsToReceipts(List<Map<String, Object?>> maps) {
-    return maps.map((map) {
-      final json = Map<String, dynamic>.from(map);
-      json['items'] = jsonDecode(json['items_json']);
-      return Receipt.fromJson(json);
-    }).toList();
+    final receipts = <Receipt>[];
+    for (final map in maps) {
+      // One unreadable order must not hide the others. History says how many
+      // are missing (the summary still counts them).
+      try {
+        final json = Map<String, dynamic>.from(map);
+        json['items'] = jsonDecode(json['items_json']);
+        receipts.add(Receipt.fromJson(json));
+      } catch (e) {
+        debugPrint('Order ${map['id']} could not be read: $e');
+      }
+    }
+    return receipts;
   }
 
   // ===========================================================================
   // Inventory Management
   // ===========================================================================
+
+  /// Adds an untracked inventory row for every active menu item without one.
+  Future<void> initMissingInventory({required int lowStockThreshold}) async {
+    final db = await instance.database;
+    await db.rawInsert('''
+      INSERT INTO inventory
+        (id, menuItemId, currentStock, lowStockThreshold, lastRestockedAt, trackStock)
+      SELECT lower(hex(randomblob(16))), m.id, 0, ?, NULL, 0 FROM menu_items m
+      WHERE m.is_active = 1
+        AND m.id NOT IN (SELECT menuItemId FROM inventory)
+    ''', [lowStockThreshold]);
+  }
 
   /// Initializes an inventory record for a menu item if it doesn't already exist.
   Future<void> initInventoryForItem(

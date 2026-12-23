@@ -52,14 +52,8 @@ class InventoryProvider with ChangeNotifier {
       // 2. Ensure each menu item has an inventory row (lazy initialization).
       // Restaurants count ingredients (Kitchen screen), so dish-level counts
       // start untracked; the owner can track items sold as units.
-      for (final m in menuMap.values) {
-        await DatabaseHelper.instance.initInventoryForItem(
-          m.id,
-          initialStock: 0,
-          lowStockThreshold: _globalThreshold,
-          trackStock: false,
-        );
-      }
+      await DatabaseHelper.instance
+          .initMissingInventory(lowStockThreshold: _globalThreshold);
 
       // 3. Fetch all inventory records from SQLite
       final invMaps = await DatabaseHelper.instance.getAllInventory();

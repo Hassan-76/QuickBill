@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/kitchen_provider.dart';
+import '../providers/inventory_provider.dart';
+import '../providers/menu_provider.dart';
 import '../widgets/order_panel.dart';
+import 'database_error_screen.dart';
 import 'menu_screen.dart';
 import 'bill_screen.dart';
 import 'kitchen_screen.dart';
@@ -83,6 +87,16 @@ class _AppShellState extends State<AppShell> {
     setState(() => _selectedIndex = index);
   }
 
+  Future<void> _reloadData() async {
+    final menu = context.read<MenuProvider>();
+    final kitchen = context.read<KitchenProvider>();
+    final inventory = context.read<InventoryProvider>();
+    await menu.reload();
+    if (menu.loadError != null) return;
+    await kitchen.reload();
+    await inventory.loadInventory();
+  }
+
   Widget _body() {
     switch (_selectedIndex) {
       case 0:
@@ -104,6 +118,10 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final menu = context.watch<MenuProvider>();
+    if (menu.loadError != null && menu.items.isEmpty) {
+      return DatabaseErrorScreen(error: menu.loadError!, onRetry: _reloadData);
+    }
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 900;
     final cs = Theme.of(context).colorScheme;

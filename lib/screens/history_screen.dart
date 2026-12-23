@@ -164,6 +164,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
             
+            if (!provider.isSearching &&
+                (summary['count'] as int) > provider.receipts.length)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text(
+                  '${(summary['count'] as int) - provider.receipts.length} of this '
+                  'day\'s orders can\'t be displayed. The totals above include them.',
+                  key: const Key('unreadableOrders'),
+                  style: TextStyle(color: cs.error),
+                ),
+              ),
+
             // Receipt List
                     Expanded(
                       child: receipts.isEmpty
