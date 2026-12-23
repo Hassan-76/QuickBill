@@ -4,6 +4,17 @@ All notable changes to QuickBill Restaurant. Versions follow `pubspec.yaml`.
 
 ## Unreleased
 
+### Input and data safety (December 2026)
+
+- Checkout: tax and service rates accept 0 to 100, and number fields only hold what the bill uses ("16,5" becomes 16.5, "1,000" becomes 1000). The order is locked for the moment it is being saved.
+- Kitchen: changing an ingredient's unit (kg/g, L/ml) converts its stock, recipes and history. Small prices keep their full precision. A dish that uses a removed ingredient shows an unknown cost until its recipe is updated.
+- Manage: Reset to Defaults connects the starter recipes to the owner's own ingredients when the names match.
+- Database v9: ledger indexes that keep stock reports quick with years of orders. Checkout waits up to 5 seconds if another program is using the data file, and data from a newer app version is left untouched.
+- A clear screen with "Try again" appears if the data file can't be opened. History shows every readable order and says how many can't be displayed.
+- AI suggestions: exact amounts on the approval card, and one waiting price change per item.
+- AI tools: items appear under their current name, and forecasts cover the next 60 days.
+- Server: tool results must be plain text, and only known fields are forwarded.
+
 ### Delivery, receipts and kitchen (December 2026)
 
 - Checkout: the delivery address stays with the order when the order type is switched back and forth, and clearing the cart also clears the customer fields. Autofill keeps an address the cashier typed. A discount is capped at the bill total.

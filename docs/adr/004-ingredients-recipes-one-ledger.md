@@ -24,7 +24,7 @@ The inherited app already had a `stock_transactions` table for dish-level stock.
 
 - New `ingredients` (unit from a fixed list: kg, g, L, ml, pcs; REAL `current_stock`; threshold; `cost_per_unit`; soft delete) and `recipe_items` (menu_item_id, ingredient_id, quantity per one dish, `CHECK (quantity > 0)`).
 - `stock_transactions` gains `item_kind` (`menu_item` | `ingredient`, default `menu_item` so old rows keep their meaning) and `order_id` (which sale caused a movement). New databases create the quantity columns as REAL; upgraded ones keep INTEGER affinity, which SQLite still stores fractional values in exactly.
-- **Recipe units = the ingredient's unit.** No conversion tables. "0.15 kg chicken", not "150 g".
+- **Recipe units = the ingredient's unit.** No conversion tables. "0.15 kg chicken", not "150 g". Changing an ingredient's unit (kg/g, L/ml) converts its stock, recipes and history once, at that moment.
 - **Ingredient stock may go negative.** A sale is never blocked (ADR-002). A negative count is a visible signal that a delivery wasn't recorded or the recipe is off. Dish-level stock keeps its clamp at 0 for backward compatibility.
 - **Cost per unit = latest purchase price.** Restocking with "total paid" sets `cost_per_unit = paid / quantity`. Simple and what owners expect; weighted average cost was considered and left out as harder to explain for little gain at this size.
 - **Effective cost of a dish** = the owner's manual `cost` if set, else the recipe cost; unknown (null) if there is no recipe or any ingredient has no price. Unknown is shown as "?" and never guessed.

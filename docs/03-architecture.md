@@ -39,7 +39,7 @@ Billing (left box) never waits on anything in the right box.
 | Services | `lib/services/*` | All database work. `OrderService` (checkout transaction), `MenuRepository`, `KitchenRepository` (ingredients, recipes, deals, costs), `DatabaseHelper` (open, migrate, orders and dish-stock queries), `stock_policy.dart` (warnings). |
 | Data | `lib/data/*` | Starter menu, starter ingredients/recipes/deals (seeded on fresh installs and on reset). |
 
-## Database (version 8)
+## Database (version 9)
 
 ```mermaid
 erDiagram
@@ -67,7 +67,7 @@ erDiagram
 ```
 
 - Customer details live **only** in `orders`. `order_items`, `menu_items` and the ledger hold none, and the AI tools read only those tables plus order totals and times (see [06 — Security and privacy](06-security-privacy.md)).
-- Migrations run in `onUpgrade` keyed on `DatabaseHelper.schemaVersion`. The v7 and v8 steps are in `lib/services/schema_v7.dart` and `schema_v8.dart` (v8 adds `ai_log` and `ai_suggestions`); the whole upgrade is one transaction.
+- Migrations run in `onUpgrade` keyed on `DatabaseHelper.schemaVersion`. The steps from v7 on are in `lib/services/schema_v7.dart` to `schema_v9.dart` (v8 adds `ai_log` and `ai_suggestions`, v9 adds ledger indexes). Data saved by a newer version is refused and left as it was; the whole upgrade is one transaction.
 
 ## Checkout flow
 

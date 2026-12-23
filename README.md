@@ -9,7 +9,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-offline-003B57?logo=sqlite&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/Server-TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Claude](https://img.shields.io/badge/AI-Claude%20API-D97757)
-![Tests](https://img.shields.io/badge/tests-180%20app%20%C2%B7%2031%20server-2EA44F)
+![Tests](https://img.shields.io/badge/tests-225%20app%20%C2%B7%2033%20server-2EA44F)
 
 ![Billing screen: menu by category, the current order and "often ordered with" suggestions](docs/images/billing.png)
 
