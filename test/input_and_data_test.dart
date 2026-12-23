@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' show join;
 import 'package:provider/provider.dart';
@@ -106,6 +105,12 @@ void main() {
       expect(type(money, '1,000'), '1000');
       expect(type(money, ''), '');
       expect(type(money, '1e999'), '5');
+      final count = NumberInputFormatter.count();
+      expect(type(count, '1,000'), '1000');
+      expect(type(count, '5000000'), '5000000');
+      for (final bad in ['8964000123456', '1.5', '-3']) {
+        expect(type(count, bad), '5', reason: bad);
+      }
       expect(parseAmount('1e999'), isNull);
       expect(parseAmount('NaN'), isNull);
       expect(parseAmount(' 250.5 '), 250.5);

@@ -7,6 +7,7 @@ import '../models/stock_transaction.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/menu_icons.dart';
+import '../utils/number_input.dart';
 import '../utils/restaurant_theme.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -153,6 +154,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         controller: qtyController,
                         autofocus: true,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [NumberInputFormatter.count()],
                         decoration: const InputDecoration(
                           labelText: 'Initial In-Stock Quantity',
                           hintText: 'e.g. 10',
@@ -372,6 +374,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   controller: qtyController,
                   autofocus: true,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [NumberInputFormatter.count()],
                   decoration: const InputDecoration(
                     labelText: 'Units to Add',
                     hintText: 'e.g. 10',
@@ -553,6 +556,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         controller: qtyController,
                         autofocus: true,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [NumberInputFormatter.count()],
                         decoration: InputDecoration(
                           labelText: 'New Absolute Stock',
                           hintText: '0',
@@ -783,6 +787,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       controller: controller,
                       autofocus: true,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [NumberInputFormatter.count()],
                       decoration: const InputDecoration(
                         labelText: 'Low Stock Alert Threshold (≤ units)',
                         hintText: '5',

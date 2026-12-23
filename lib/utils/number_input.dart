@@ -17,14 +17,24 @@ double? parseAmount(String? text) {
 class NumberInputFormatter extends TextInputFormatter {
   NumberInputFormatter.percent()
       : max = 100,
-        _comma = '.';
+        _comma = '.',
+        _number = _decimal;
   NumberInputFormatter.money()
       : max = kMaxAmount,
-        _comma = '';
+        _comma = '',
+        _number = _decimal;
+
+  /// Whole units of a counted item.
+  NumberInputFormatter.count()
+      : max = kMaxAmount,
+        _comma = '',
+        _number = _whole;
 
   final double max;
   final String _comma;
-  static final _number = RegExp(r'^\d*\.?\d{0,4}$');
+  final RegExp _number;
+  static final _decimal = RegExp(r'^\d*\.?\d{0,4}$');
+  static final _whole = RegExp(r'^\d*$');
 
   @override
   TextEditingValue formatEditUpdate(
