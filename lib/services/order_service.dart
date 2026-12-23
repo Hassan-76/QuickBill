@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 import '../models/menu_item.dart';
@@ -44,6 +45,14 @@ class OrderService {
   /// Inserts the `orders` row and its `order_items`. Fails (instead of
   /// replacing) if the order ID already exists.
   static Future<void> insertOrderRows(DatabaseExecutor txn, Receipt r) async {
+    // Every report adds these up, so each must be a real number.
+    if (![
+      r.subtotal, r.taxRate, r.taxAmount, r.serviceChargeRate,
+      r.serviceChargeAmount, r.discountAmount, r.grandTotal,
+      for (final i in r.items) i.lineTotal,
+    ].every((v) => v.isFinite)) {
+      throw ArgumentError('The bill has an amount that is not a number');
+    }
     final costs = await KitchenRepository.effectiveCosts(txn);
     final map = r.toJson();
     map['items_json'] = jsonEncode(map.remove('items'));
@@ -104,7 +113,7 @@ class OrderService {
       if (rows.isEmpty || rows.first['trackStock'] != 1) continue;
       final inv = rows.first;
       final current = (inv['currentStock'] as num).toInt();
-      final next = (current - e.value).clamp(0, 999999);
+      final next = math.max(0, current - e.value);
       await txn.update('inventory', {'currentStock': next},
           where: 'id = ?', whereArgs: [inv['id']]);
       await txn.insert('stock_transactions', {
@@ -133,7 +142,7 @@ class OrderService {
     }
     for (final e in used.entries) {
       final rows = await txn.query('ingredients',
-          columns: ['current_stock'], where: 'id = ?', whereArgs: [e.key]);
+          columns: ['current_stock'], where: 'id = ? AND is_active = 1', whereArgs: [e.key]);
       if (rows.isEmpty) continue;
       final prev = (rows.first['current_stock'] as num).toDouble();
       final next = prev - e.value;

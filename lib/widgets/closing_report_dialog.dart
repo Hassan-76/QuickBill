@@ -25,6 +25,7 @@ class ClosingReportDialog extends StatefulWidget {
 
 class _ClosingReportDialogState extends State<ClosingReportDialog> {
   ClosingReport? _report;
+  bool _failed = false;
   ReportLanguage _lang = ReportLanguage.english;
 
   @override
@@ -32,6 +33,9 @@ class _ClosingReportDialogState extends State<ClosingReportDialog> {
     super.initState();
     ClosingReport.build(widget.day).then((r) {
       if (mounted) setState(() => _report = r);
+    }).catchError((Object e) {
+      debugPrint('Closing report failed: $e');
+      if (mounted) setState(() => _failed = true);
     });
   }
 
@@ -58,7 +62,16 @@ class _ClosingReportDialogState extends State<ClosingReportDialog> {
             ),
             const SizedBox(height: 12),
             Flexible(
-              child: text == null
+              child: _failed
+                  ? const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'The report for this day could not be made. '
+                        'Your orders are safe.',
+                        key: Key('closingReportFailed'),
+                      ),
+                    )
+                  : text == null
                   ? const Padding(
                       padding: EdgeInsets.all(24),
                       child: Center(child: CircularProgressIndicator()),

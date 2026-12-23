@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../utils/number_input.dart';
 import '../models/menu_item.dart';
 import '../providers/inventory_provider.dart';
 import '../providers/menu_provider.dart';
@@ -131,6 +132,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                         // Price
                         TextFormField(
                           controller: priceController,
+                          inputFormatters: [NumberInputFormatter.money()],
                           keyboardType: const TextInputType.numberWithOptions(
                               decimal: true),
                           decoration: InputDecoration(
@@ -143,8 +145,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                             if (val == null || val.trim().isEmpty) {
                               return 'Please enter a price';
                             }
-                            final p = double.tryParse(val.trim());
-                            if (p == null || p < 0) {
+                            if (parseAmount(val) == null) {
                               return 'Please enter a valid price';
                             }
                             return null;
@@ -265,7 +266,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
 
     if (saved == true) {
       final name = nameController.text.trim();
-      final price = double.tryParse(priceController.text.trim()) ?? 0.0;
+      final price = parseAmount(priceController.text) ?? 0.0;
       final finalCat = isCreatingNewCategory
           ? newCategoryController.text.trim()
           : selectedCat.trim();
@@ -1251,6 +1252,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                                   key: ValueKey('${item.id}_${item.price}'),
                                   initialValue:
                                       item.price.toStringAsFixed(2),
+                                  inputFormatters: [NumberInputFormatter.money()],
                                   keyboardType: const TextInputType
                                       .numberWithOptions(decimal: true),
                                   decoration: InputDecoration(
@@ -1265,11 +1267,10 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600),
                                   onChanged: (val) {
-                                    final newPrice = double.tryParse(val);
+                                    final newPrice = parseAmount(val);
                                     final changes = Map<String, double>.from(
                                         _pendingChanges.value);
                                     if (newPrice != null &&
-                                        newPrice >= 0 &&
                                         newPrice != item.price) {
                                       changes[item.id] = newPrice;
                                     } else {
@@ -1278,8 +1279,8 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                                     _pendingChanges.value = changes;
                                   },
                                   onFieldSubmitted: (val) {
-                                    final newPrice = double.tryParse(val);
-                                    if (newPrice != null && newPrice >= 0) {
+                                    final newPrice = parseAmount(val);
+                                    if (newPrice != null) {
                                       menuProvider.updatePrice(
                                           item.id, newPrice);
 

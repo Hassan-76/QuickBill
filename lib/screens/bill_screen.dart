@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../utils/number_input.dart';
 import '../models/order_options.dart';
 import '../models/receipt.dart';
 import '../providers/cart_provider.dart';
@@ -44,10 +45,8 @@ class _BillScreenState extends State<BillScreen> {
   void initState() {
     super.initState();
     final cart = _cart = context.read<CartProvider>();
-    _taxController.text = cart.taxRate == 0 ? '0' : cart.taxRate.toString();
-    _serviceController.text = cart.serviceChargeRate == 0
-        ? '0'
-        : cart.serviceChargeRate.toString();
+    _taxController.text = _rateText(cart.taxRate);
+    _serviceController.text = _rateText(cart.serviceChargeRate);
     if (cart.enteredDiscount > 0) {
       _discountController.text = cart.enteredDiscount.toStringAsFixed(2);
     }
@@ -68,11 +67,19 @@ class _BillScreenState extends State<BillScreen> {
     sync(_customerNameController, _cart.customerName);
     sync(_customerContactController, _cart.customerContact);
     sync(_customerAddressController, _cart.customerAddress);
-    if (_cart.enteredDiscount == 0 &&
-        (double.tryParse(_discountController.text) ?? 0) > 0) {
-      _discountController.clear();
+    void syncNumber(TextEditingController c, double value, String shown) {
+      if ((double.tryParse(c.text) ?? 0) != value) c.text = shown;
     }
+
+    syncNumber(_taxController, _cart.taxRate, _rateText(_cart.taxRate));
+    syncNumber(_serviceController, _cart.serviceChargeRate,
+        _rateText(_cart.serviceChargeRate));
+    final discount = _cart.enteredDiscount;
+    syncNumber(_discountController, discount,
+        discount == 0 ? '' : discount.toStringAsFixed(2));
   }
+
+  static String _rateText(double rate) => rate == 0 ? '0' : rate.toString();
 
   /// Fills the delivery address from the customer's last order.
   Future<void> _autofillAddress(String contact) async {
@@ -164,6 +171,7 @@ class _BillScreenState extends State<BillScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: _taxController,
+                                  inputFormatters: [NumberInputFormatter.percent()],
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                         decimal: true,
@@ -186,6 +194,7 @@ class _BillScreenState extends State<BillScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: _serviceController,
+                                  inputFormatters: [NumberInputFormatter.percent()],
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                         decimal: true,
@@ -209,6 +218,7 @@ class _BillScreenState extends State<BillScreen> {
                           const SizedBox(height: 16),
                           TextField(
                             controller: _discountController,
+                            inputFormatters: [NumberInputFormatter.money()],
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -493,6 +503,7 @@ class _BillScreenState extends State<BillScreen> {
                               }
 
                               setState(() => _isPlacingOrder = true);
+                              cart.beginCheckout();
                               Receipt receipt;
                               try {
                                 // Extra license check point #2 — before saving a bill
@@ -533,7 +544,7 @@ class _BillScreenState extends State<BillScreen> {
                                   return;
                                 }
                                 // Empty the cart so going back can't re-submit it.
-                                cart.clearCart();
+                                cart.endCheckout(saved: true);
                                 // The bill is saved. A failed screen refresh
                                 // must not hide that from the cashier.
                                 try {
@@ -546,6 +557,8 @@ class _BillScreenState extends State<BillScreen> {
                                   debugPrint('Refresh after checkout failed: $e');
                                 }
                               } finally {
+                                // Does nothing if the bill was saved.
+                                cart.endCheckout(saved: false);
                                 if (mounted) {
                                   setState(() => _isPlacingOrder = false);
                                 }
