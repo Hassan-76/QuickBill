@@ -21,6 +21,8 @@ void main() {
       'custom_menu_items': jsonEncode([
         {'id': '5', 'name': 'Chicken Biryani (Single)', 'price': 449.0, 'category': 'Biryani & Rice'},
         {'id': '777', 'name': 'Gulab Jamun', 'price': 150.0, 'category': 'Desserts'},
+        // Unreadable: left out, and the rest is still imported.
+        {'id': '778', 'name': 'Kheer', 'price': null, 'category': 'Desserts'},
       ]),
       'custom_categories': ['Biryani & Rice', 'Desserts', 'Soups'],
     });

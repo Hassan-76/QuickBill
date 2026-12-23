@@ -82,6 +82,10 @@ class KitchenRepository {
 
   /// Edits name, unit, threshold and cost. Stock changes go through
   /// [restock] / [adjust] so they're recorded in the ledger.
+  ///
+  /// [lowStockThreshold] and [costPerUnit] are in the new [unit]. Stock,
+  /// recipes and history are converted to it. Units that can't be converted
+  /// (kg to pcs) are refused once the ingredient has been used.
   static Future<void> updateIngredient({
     required String id,
     required String name,
@@ -98,6 +102,8 @@ class KitchenRepository {
     if (dup.isNotEmpty) throw ArgumentError('"$clean" already exists');
     await db.transaction((txn) async {
       await freeRemovedName(txn, clean, forId: id);
+      final ing = await _get(txn, id);
+      if (ing.unit != unit) await _convertUnit(txn, ing, unit);
       await txn.update(
           'ingredients',
           {
@@ -112,14 +118,43 @@ class KitchenRepository {
     });
   }
 
-  /// Hides an ingredient and removes it from recipes. History is kept.
+  static Future<void> _convertUnit(
+      DatabaseExecutor txn, Ingredient ing, String unit) async {
+    final f = IngredientUnit.factor(ing.unit, unit);
+    if (f == null) {
+      final used = await txn.rawQuery('''
+        SELECT 1 FROM recipe_items WHERE ingredient_id = ?1
+        UNION ALL SELECT 1 FROM stock_transactions
+          WHERE item_kind = 'ingredient' AND inventoryId = ?1
+        LIMIT 1
+      ''', [ing.id]);
+      if (used.isEmpty && ing.currentStock == 0) return;
+      throw ArgumentError('${ing.name} already has stock or recipes in '
+          '${ing.unit}, which can\'t be converted to $unit. Add a new '
+          'ingredient counted in $unit instead');
+    }
+    await txn.rawUpdate(
+        'UPDATE ingredients SET current_stock = ROUND(current_stock * ?, 6) '
+        'WHERE id = ?', [f, ing.id]);
+    await txn.rawUpdate(
+        'UPDATE recipe_items SET quantity = quantity * ? WHERE ingredient_id = ?',
+        [f, ing.id]);
+    await txn.rawUpdate('''
+      UPDATE stock_transactions SET quantity = quantity * ?1,
+        previousStock = previousStock * ?1, newStock = newStock * ?1
+      WHERE item_kind = 'ingredient' AND inventoryId = ?2
+    ''', [f, ing.id]);
+  }
+
+  /// Hides an ingredient. History is kept, and so are the recipe lines that
+  /// use it: those dishes have an unknown cost until the owner updates the
+  /// recipe, rather than one that is too low. No more stock is deducted.
   static Future<void> removeIngredient(String id) async {
     final db = await _db;
     await db.transaction((txn) async {
       await txn.update('ingredients',
           {'is_active': 0, 'updated_at': DateTime.now().toIso8601String()},
           where: 'id = ?', whereArgs: [id]);
-      await txn.delete('recipe_items', where: 'ingredient_id = ?', whereArgs: [id]);
     });
   }
 
@@ -128,8 +163,8 @@ class KitchenRepository {
   /// (totalPrice / quantity): the latest purchase price.
   static Future<void> restock(String id, double quantity,
       {double? totalPrice, String note = ''}) async {
-    if (quantity <= 0) throw ArgumentError('Quantity must be more than 0');
-    if (totalPrice != null && totalPrice < 0) {
+    if (quantity <= 0 || !quantity.isFinite) throw ArgumentError('Quantity must be more than 0');
+    if (totalPrice != null && (totalPrice < 0 || !totalPrice.isFinite)) {
       throw ArgumentError('Price cannot be negative');
     }
     final db = await _db;
@@ -164,6 +199,7 @@ class KitchenRepository {
     if (type != 'adjustment' && type != 'waste') {
       throw ArgumentError('type must be adjustment or waste');
     }
+    if (!newStock.isFinite) throw ArgumentError('Enter a number');
     final db = await _db;
     await db.transaction((txn) async {
       final ing = await _get(txn, id);
@@ -317,14 +353,14 @@ class KitchenRepository {
   ///
   /// - Dish: the owner's manual `cost` if set, otherwise its recipe cost
   ///   (sum of quantity x cost per unit). Unknown if it has no recipe or any
-  ///   recipe ingredient has no cost.
+  ///   recipe ingredient has no cost or was removed.
   /// - Deal: the sum of its components' costs. Unknown if any is unknown.
   static Future<Map<String, double?>> effectiveCosts(
       [DatabaseExecutor? ex]) async {
     final db = ex ?? await _db;
     final items = (await db.query('menu_items')).map(MenuItem.fromRow);
     final ingCost = {
-      for (final r in await db.query('ingredients'))
+      for (final r in await db.query('ingredients', where: 'is_active = 1'))
         r['id'] as String: (r['cost_per_unit'] as num?)?.toDouble(),
     };
     final recipes = await allRecipes(db);
@@ -378,7 +414,7 @@ class KitchenRepository {
   /// database right now, so a sale saved meanwhile isn't overwritten.
   static Future<void> recordWaste(String id, double amount,
       {String note = ''}) async {
-    if (amount <= 0) throw ArgumentError('Amount must be more than 0');
+    if (amount <= 0 || !amount.isFinite) throw ArgumentError('Amount must be more than 0');
     final db = await _db;
     await db.transaction((txn) async {
       final ing = await _get(txn, id);
@@ -428,8 +464,8 @@ class KitchenRepository {
     if (!IngredientUnit.all.contains(unit)) {
       throw ArgumentError('Unknown unit "$unit"');
     }
-    if (stock < 0 || low < 0 || (cost != null && cost < 0)) {
-      throw ArgumentError('Numbers cannot be negative');
+    if (![stock, low, cost ?? 0].every((v) => v.isFinite && v >= 0)) {
+      throw ArgumentError('Numbers must be 0 or more');
     }
   }
 

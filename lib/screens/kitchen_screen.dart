@@ -65,10 +65,19 @@ String fmtQty(double v) {
   return s.replaceFirst(RegExp(r'\.?0+$'), '');
 }
 
+/// For a field the owner can edit: enough decimals that small prices, such
+/// as Rs 0.0044 per g, aren't rounded away.
+String fmtExact(double v) =>
+    v.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
+
+/// The number typed in [c], or [original] exactly if the text wasn't changed.
+double? _edited(TextEditingController c, double? original) =>
+    original != null && c.text == fmtExact(original) ? original : _parse(c.text);
+
 String fmtMoney(String currency, double v) =>
     '$currency${v.toStringAsFixed(v >= 100 ? 0 : 2)}';
 
-final _decimal = [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}'))];
+final _decimal = [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,6}'))];
 
 double? _parse(String s) {
   final v = double.tryParse(s.trim());
@@ -245,9 +254,9 @@ class _IngredientsTabState extends State<IngredientsTab> {
     final name = TextEditingController(text: ing?.name ?? '');
     final stock = TextEditingController();
     final low = TextEditingController(
-        text: ing == null ? '' : fmtQty(ing.lowStockThreshold));
+        text: ing == null ? '' : fmtExact(ing.lowStockThreshold));
     final cost = TextEditingController(
-        text: ing?.costPerUnit == null ? '' : fmtQty(ing!.costPerUnit!));
+        text: ing?.costPerUnit == null ? '' : fmtExact(ing!.costPerUnit!));
     var unit = ing?.unit ?? IngredientUnit.kg;
 
     final saved = await showDialog<bool>(
@@ -274,8 +283,25 @@ class _IngredientsTabState extends State<IngredientsTab> {
                     for (final u in IngredientUnit.all)
                       DropdownMenuItem(value: u, child: Text(u)),
                   ],
-                  onChanged: (v) => setLocal(() => unit = v ?? unit),
+                  onChanged: (v) => setLocal(() {
+                    if (v == null) return;
+                    // Keep the amounts meaning the same in the new unit.
+                    final f = IngredientUnit.factor(unit, v);
+                    final l = _parse(low.text), c = _parse(cost.text);
+                    if (f != null && l != null) low.text = fmtExact(l * f);
+                    if (f != null && c != null) cost.text = fmtExact(c / f);
+                    unit = v;
+                  }),
                 ),
+                if (ing != null && unit != ing.unit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(IngredientUnit.factor(ing.unit, unit) == null
+                        ? '${ing.unit} can\'t be converted to $unit. This only '
+                            'works for an ingredient that hasn\'t been used yet.'
+                        : 'Stock, recipes and history will be converted from '
+                            '${ing.unit} to $unit.'),
+                  ),
                 if (ing == null) ...[
                   const SizedBox(height: 8),
                   TextField(
@@ -324,8 +350,13 @@ class _IngredientsTabState extends State<IngredientsTab> {
           id: ing.id,
           name: name.text,
           unit: unit,
-          lowStockThreshold: _parse(low.text) ?? 0,
-          costPerUnit: _parse(cost.text),
+          lowStockThreshold: (unit == ing.unit
+                  ? _edited(low, ing.lowStockThreshold)
+                  : _parse(low.text)) ??
+              0,
+          costPerUnit: unit == ing.unit
+              ? _edited(cost, ing.costPerUnit)
+              : _parse(cost.text),
         );
       }
     } catch (e) {
@@ -393,7 +424,7 @@ class _IngredientsTabState extends State<IngredientsTab> {
   Future<void> _setCount(BuildContext context, Ingredient ing, String type) async {
     final kitchen = context.read<KitchenProvider>();
     final ctrl = TextEditingController(
-        text: type == 'adjustment' ? fmtQty(ing.currentStock < 0 ? 0 : ing.currentStock) : '');
+        text: type == 'adjustment' ? fmtExact(ing.currentStock < 0 ? 0 : ing.currentStock) : '');
     final note = TextEditingController();
     final waste = type == 'waste';
     final ok = await showDialog<bool>(
@@ -494,7 +525,8 @@ class _IngredientsTabState extends State<IngredientsTab> {
       builder: (ctx) => AlertDialog(
         title: Text('Remove ${ing.name}?'),
         content: const Text(
-            'It will be taken out of every recipe. Its history is kept.'),
+            'Dishes that use it will show an unknown cost until you update '
+            'their recipes. Its history is kept.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
@@ -573,7 +605,9 @@ class _CostRow extends StatelessWidget {
         ? '${kitchen.dealFor(item.id).length} items inside'
         : kitchen.recipeFor(item.id).isEmpty
             ? 'no recipe'
-            : '${kitchen.recipeFor(item.id).length} ingredients';
+            : kitchen.recipeFor(item.id).any((l) => kitchen.ingredient(l.ingredientId) == null)
+                ? 'uses a removed ingredient: update the recipe'
+                : '${kitchen.recipeFor(item.id).length} ingredients';
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
@@ -640,10 +674,10 @@ class _RecipeEditorDialogState extends State<RecipeEditorDialog> {
     final kitchen = context.read<KitchenProvider>();
     _lines = [
       for (final l in kitchen.recipeFor(widget.item.id))
-        (l.ingredientId, TextEditingController(text: fmtQty(l.quantity))),
+        (l.ingredientId, TextEditingController(text: fmtExact(l.quantity))),
     ];
     _manualCost = TextEditingController(
-        text: widget.item.cost == null ? '' : fmtQty(widget.item.cost!));
+        text: widget.item.cost == null ? '' : fmtExact(widget.item.cost!));
   }
 
   @override
@@ -762,7 +796,7 @@ class _RecipeEditorDialogState extends State<RecipeEditorDialog> {
       }
       lines[id] = q;
     }
-    final manual = _manualCost.text.trim().isEmpty ? null : _parse(_manualCost.text);
+    final manual = _manualCost.text.trim().isEmpty ? null : _edited(_manualCost, widget.item.cost);
     if (_manualCost.text.trim().isNotEmpty && manual == null) {
       _snack(context, 'The cost must be a number.', error: true);
       return;
@@ -863,7 +897,7 @@ class _DealEditorDialogState extends State<DealEditorDialog> {
         c.menuItemId: c.quantity,
     };
     _manualCost = TextEditingController(
-        text: widget.item.cost == null ? '' : fmtQty(widget.item.cost!));
+        text: widget.item.cost == null ? '' : fmtExact(widget.item.cost!));
   }
 
   @override
@@ -993,7 +1027,7 @@ class _DealEditorDialogState extends State<DealEditorDialog> {
   }
 
   Future<void> _save() async {
-    final manual = _manualCost.text.trim().isEmpty ? null : _parse(_manualCost.text);
+    final manual = _manualCost.text.trim().isEmpty ? null : _edited(_manualCost, widget.item.cost);
     setState(() => _saving = true);
     final kitchen = context.read<KitchenProvider>();
     final menu = context.read<MenuProvider>();

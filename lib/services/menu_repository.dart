@@ -1,6 +1,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../data/default_menu.dart';
 import '../data/starter_kitchen.dart';
+import '../models/kitchen.dart';
 import '../models/menu_item.dart';
 import 'database_helper.dart';
 import 'kitchen_repository.dart';
@@ -29,7 +30,15 @@ class MenuRepository {
     return rows.map((r) => r['name'] as String).toList();
   }
 
+  static void _checkMoney(MenuItem item) {
+    final cost = item.cost ?? 0;
+    if (!item.price.isFinite || item.price < 0 || !cost.isFinite || cost < 0) {
+      throw ArgumentError('Price and cost must be 0 or more');
+    }
+  }
+
   static Future<void> insert(MenuItem item) async {
+    _checkMoney(item);
     final db = await _db;
     final now = DateTime.now().toIso8601String();
     await db.transaction((txn) async {
@@ -54,6 +63,7 @@ class MenuRepository {
 
   /// Saves name, price, category, cost and type.
   static Future<void> update(MenuItem item, {bool clearCost = false}) async {
+    _checkMoney(item);
     final db = await _db;
     await db.transaction((txn) async {
       await txn.update(
@@ -74,7 +84,7 @@ class MenuRepository {
 
   /// Sets or clears (null) the owner's manual cost for an item.
   static Future<void> setCost(String id, double? cost) async {
-    if (cost != null && (cost < 0 || cost.isNaN)) {
+    if (cost != null && (cost < 0 || !cost.isFinite)) {
       throw ArgumentError('Cost cannot be negative');
     }
     await (await _db).update(
@@ -154,19 +164,40 @@ class MenuRepository {
       // Re-activate starter ingredients if they were removed, under their
       // original name (removing one and adding a namesake renames it to
       // "X (removed ing-…)"). If the owner has since added their own active
-      // ingredient with that name, keep theirs and leave the starter hidden.
+      // ingredient with that name, the starter recipes use theirs, converted
+      // to its unit. If it is counted in something that can't be converted
+      // (pieces instead of kg), the starter comes back as "X (starter)".
+      final owners = <String, (String, double)>{};
+      final names = <String, String>{};
       for (final s in kStarterIngredients) {
         final clash = await txn.query('ingredients',
-            columns: ['id'],
+            columns: ['id', 'unit'],
             where: 'name = ? COLLATE NOCASE AND is_active = 1 AND id != ?',
             whereArgs: [s.$2, s.$1],
             limit: 1);
-        if (clash.isNotEmpty) continue;
-        await KitchenRepository.freeRemovedName(txn, s.$2, forId: s.$1);
-        await txn.update('ingredients', {'name': s.$2, 'is_active': 1},
+        var name = s.$2;
+        if (clash.isNotEmpty) {
+          final factor = IngredientUnit.factor(
+              s.$3, clash.first['unit'] as String);
+          if (factor != null) {
+            owners[s.$1] = (clash.first['id'] as String, factor);
+            continue;
+          }
+          name = '$name (starter)';
+          names[s.$1] = name;
+        }
+        await KitchenRepository.freeRemovedName(txn, name, forId: s.$1);
+        await txn.update('ingredients', {'name': name, 'is_active': 1},
             where: 'id = ?', whereArgs: [s.$1]);
+        // The owner may have changed the starter's unit since.
+        final own = await txn.query('ingredients',
+            columns: ['unit'], where: 'id = ?', whereArgs: [s.$1]);
+        if (own.isNotEmpty) {
+          final f = IngredientUnit.factor(s.$3, own.first['unit'] as String);
+          if (f != null) owners[s.$1] = (s.$1, f);
+        }
       }
-      await seedStarterKitchen(txn, now);
+      await seedStarterKitchen(txn, now, owners: owners, names: names);
     });
   }
 

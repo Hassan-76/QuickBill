@@ -189,9 +189,9 @@ void main() {
           throwsArgumentError);
     });
 
-    test('a removed ingredient leaves recipes and can be re-added by name', () async {
+    test('a removed ingredient makes the cost unknown and can be re-added by name', () async {
       await KitchenRepository.removeIngredient('ing-flour');
-      expect(await KitchenRepository.recipe('13'), isEmpty);
+      expect((await KitchenRepository.effectiveCosts())['13'], isNull);
       final again = await KitchenRepository.addIngredient(name: 'Flour (atta/maida)', unit: 'kg');
       expect(again.id, isNot('ing-flour'));
     });

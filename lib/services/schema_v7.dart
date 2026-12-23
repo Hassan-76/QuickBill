@@ -119,22 +119,31 @@ Future<void> importOrSeedMenu(DatabaseExecutor db) async {
   final catalogVersion = prefs.getInt('catalog_version') ?? 1;
   final savedMenu = prefs.getString('custom_menu_items');
 
-  List<Map<String, dynamic>>? imported;
+  List<MenuItem>? imported;
   if (catalogVersion >= 3 && savedMenu != null && savedMenu.isNotEmpty) {
     try {
-      imported = (jsonDecode(savedMenu) as List)
-          .cast<Map<String, dynamic>>()
-          .toList();
+      final saved = jsonDecode(savedMenu) as List;
+      final items = <MenuItem>[];
+      for (final m in saved) {
+        // One unreadable item is left out; the rest of the menu is kept.
+        try {
+          final item = MenuItem.fromJson(m as Map<String, dynamic>);
+          if (item.price.isFinite) items.add(item);
+        } catch (e) {
+          debugPrint('Menu import left out one item: $e');
+        }
+      }
+      if (saved.isEmpty || items.isNotEmpty) imported = items;
     } catch (e) {
       debugPrint('Menu import failed, seeding defaults instead: $e');
     }
   }
 
-  final source = imported ?? kDefaultMenuItems;
+  final source = imported ??
+      [for (final m in kDefaultMenuItems) MenuItem.fromJson(m)];
   final categories = <String>[];
   var order = 0;
-  for (final m in source) {
-    final item = MenuItem.fromJson(m);
+  for (final item in source) {
     final isStarterDeal =
         imported == null && kStarterDeals.containsKey(item.id);
     await db.insert('menu_items', {
@@ -171,11 +180,18 @@ Future<void> importOrSeedMenu(DatabaseExecutor db) async {
 
 /// Starter ingredients (with an opening stock entry in the ledger), recipes
 /// and deal contents for the default menu.
-Future<void> seedStarterKitchen(DatabaseExecutor db, String now) async {
+///
+/// [owners] maps a starter ingredient to the existing ingredient its recipe
+/// lines should use, with the factor from the starter's unit to that one's.
+/// [names] overrides starter names that are taken.
+Future<void> seedStarterKitchen(DatabaseExecutor db, String now,
+    {Map<String, (String, double)> owners = const {},
+    Map<String, String> names = const {}}) async {
   for (final (id, name, unit, stock, low, cost) in kStarterIngredients) {
+    if (owners.containsKey(id)) continue; // already in the kitchen
     await db.insert('ingredients', {
       'id': id,
-      'name': name,
+      'name': names[id] ?? name,
       'unit': unit,
       'current_stock': stock,
       'low_stock_threshold': low,
@@ -200,8 +216,9 @@ Future<void> seedStarterKitchen(DatabaseExecutor db, String now) async {
   }
   for (final MapEntry(key: dish, value: lines) in kStarterRecipes.entries) {
     for (final MapEntry(key: ing, value: qty) in lines.entries) {
+      final (id, factor) = owners[ing] ?? (ing, 1.0);
       await db.insert('recipe_items',
-          {'menu_item_id': dish, 'ingredient_id': ing, 'quantity': qty},
+          {'menu_item_id': dish, 'ingredient_id': id, 'quantity': qty * factor},
           conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }

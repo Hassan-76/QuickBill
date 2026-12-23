@@ -1,5 +1,5 @@
 /// Units an ingredient can be counted in. Recipe quantities use the
-/// ingredient's own unit, so no conversion is ever needed.
+/// ingredient's own unit; only changing an ingredient's unit converts.
 class IngredientUnit {
   static const String kg = 'kg';
   static const String g = 'g';
@@ -8,6 +8,16 @@ class IngredientUnit {
   static const String pcs = 'pcs';
 
   static const List<String> all = [kg, g, litre, ml, pcs];
+
+  /// How many [to] are in one [from] (kg to g is 1000), or null if the two
+  /// measure different things.
+  static double? factor(String from, String to) => from == to
+      ? 1
+      : switch ((from, to)) {
+          (kg, g) || (litre, ml) => 1000,
+          (g, kg) || (ml, litre) => 0.001,
+          _ => null,
+        };
 }
 
 /// A raw ingredient the kitchen keeps in stock (chicken, rice, buns...).
