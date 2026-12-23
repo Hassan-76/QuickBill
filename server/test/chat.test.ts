@@ -117,6 +117,13 @@ describe("POST /api/chat", () => {
     expect(sent[2]).toEqual(toolResult);
   });
 
+  it("forwards only the known fields of a user block", async () => {
+    const block = { type: "text", text: "hi", cache_control: { type: "ephemeral", ttl: "1h" } };
+    await handleChat(post({ ...question, messages: [{ role: "user", content: [block] }] }), deps);
+    const sent = createMessage.mock.calls[0]![0].messages;
+    expect(JSON.stringify(sent)).not.toContain("cache_control");
+  });
+
   it("logs metadata only: never the question, answer or licence", async () => {
     await handleChat(post(question), deps);
     const line = JSON.stringify(logs);
@@ -171,6 +178,22 @@ describe("POST /api/chat", () => {
         400,
         "invalid_messages",
       );
+    });
+
+    it("documents inside a tool result, and caching controls on echoed blocks", async () => {
+      const pdf = { type: "document", source: { type: "url", url: "https://x/y.pdf" } };
+      const use = { type: "tool_use", id: "t", name: "sales_summary", input: {} };
+      const turn = (assistant: object, content: unknown) => ({
+        ...question,
+        messages: [
+          { role: "user", content: "hi" },
+          { role: "assistant", content: [assistant] },
+          { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content }] },
+        ],
+      });
+      await expectError(turn(use, [pdf]), 400, "invalid_messages");
+      await expectError(turn({ ...use, cache_control: { type: "ephemeral" } }, "ok"), 400, "invalid_messages");
+      await expectError({ ...question, messages: [{ role: "user", content: [{ type: "text" }] }] }, 400, "invalid_messages");
     });
 
     it("a conversation that ends with the assistant", async () => {

@@ -100,7 +100,8 @@ function validateMessages(raw: unknown): MessageParam[] {
   if (raw.length > MAX_MESSAGES) {
     throw new RequestError(400, "conversation_too_long", `at most ${MAX_MESSAGES} messages`);
   }
-  raw.forEach((m, i) => {
+  const bad = (i: number, why: string) => new RequestError(400, "invalid_messages", `message ${i}: ${why}`);
+  const messages = raw.map((m, i): MessageParam => {
     if (typeof m !== "object" || m === null) {
       throw new RequestError(400, "invalid_messages", `message ${i} is not an object`);
     }
@@ -112,15 +113,14 @@ function validateMessages(raw: unknown): MessageParam[] {
       throw new RequestError(400, "invalid_messages", "the first message must be from the user");
     }
     if (typeof content === "string") {
-      if (role !== "user") return;
       if (!content.trim()) throw new RequestError(400, "invalid_messages", `message ${i} is empty`);
-      return;
+      return { role, content };
     }
     if (!Array.isArray(content) || content.length === 0) {
       throw new RequestError(400, "invalid_messages", `message ${i}: content must be text or blocks`);
     }
     const allowed = role === "user" ? USER_BLOCKS : ASSISTANT_BLOCKS;
-    for (const block of content) {
+    const blocks = content.map((block) => {
       const type = (block as { type?: unknown })?.type;
       if (typeof type !== "string" || !allowed.has(type)) {
         throw new RequestError(400, "invalid_messages", `message ${i}: block type ${String(type)} not allowed`);
@@ -131,13 +131,38 @@ function validateMessages(raw: unknown): MessageParam[] {
           throw new RequestError(400, "invalid_messages", `message ${i}: unknown tool ${String(name)}`);
         }
       }
-    }
+      if (role === "user") return userBlock(block as Record<string, unknown>, (why) => bad(i, why));
+      // Assistant blocks are echoed unchanged; the app never adds caching.
+      if ("cache_control" in (block as object)) throw bad(i, "cache_control not allowed");
+      return block;
+    });
+    return { role, content: blocks } as MessageParam;
   });
   const last = raw[raw.length - 1] as { role: string };
   if (last.role !== "user") {
     throw new RequestError(400, "invalid_messages", "the last message must be from the user");
   }
-  return raw as MessageParam[];
+  return messages;
+}
+
+/**
+ * Rebuilds a user block from the only fields the app sends. A tool result
+ * must be text: a list of blocks could carry documents or images.
+ */
+function userBlock(b: Record<string, unknown>, bad: (why: string) => RequestError) {
+  if (b.type === "text") {
+    if (typeof b.text !== "string" || !b.text.trim()) throw bad("a text block needs text");
+    return { type: "text", text: b.text };
+  }
+  if (typeof b.tool_use_id !== "string" || typeof b.content !== "string") {
+    throw bad("a tool_result needs a tool_use_id and text content");
+  }
+  return {
+    type: "tool_result",
+    tool_use_id: b.tool_use_id,
+    content: b.content,
+    ...(b.is_error === true ? { is_error: true } : {}),
+  };
 }
 
 /** Adds the <context> block to the start of the first user message. */
