@@ -173,7 +173,7 @@ class _PendingCard extends StatelessWidget {
   final VoidCallback onApprove;
   final VoidCallback onReject;
 
-  String _money(Object? v) => v is num ? '$currency${v.round()}' : 'unknown';
+  String _money(Object? v) => v is num ? '$currency${SuggestionRepository.formatAmount(v)}' : 'unknown';
 
   @override
   Widget build(BuildContext context) {

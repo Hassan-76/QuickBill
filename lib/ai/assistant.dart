@@ -162,10 +162,11 @@ class Assistant {
           // The history grew too big for the server: start over with just
           // this question instead of failing every later one.
           // The same goes for a history the server or Claude won't accept,
-          // but only on the first step: later steps may already have filed a
-          // suggestion, which asking again would repeat.
+          // but only on the first step. Never after a suggestion was filed,
+          // because asking again would file it twice.
           if (allowRetry &&
               turnStart > 0 &&
+              !used.any((t) => t.startsWith('propose_')) &&
               (code == 'too_large' ||
                   code == 'conversation_too_long' ||
                   (steps == 1 &&

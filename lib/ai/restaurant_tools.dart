@@ -162,7 +162,8 @@ class RestaurantTools {
       int limit = 10}) async {
     final db = await _db;
     final sold = await db.rawQuery('''
-      SELECT oi.menu_item_id AS id, MAX(oi.name) AS name, MAX(oi.category) AS category,
+      SELECT oi.menu_item_id AS id, oi.name AS name, oi.category AS category,
+             MAX(o.dateTime) AS last_sold, -- so name is the latest sale's
              SUM(oi.quantity) AS quantity, SUM(oi.line_total) AS revenue,
              SUM(CASE WHEN oi.unit_cost IS NOT NULL
                       THEN oi.line_total - oi.unit_cost * oi.quantity END) AS profit,
@@ -171,13 +172,15 @@ class RestaurantTools {
       WHERE o.dateTime >= ? AND o.dateTime < ?
       GROUP BY oi.menu_item_id
     ''', r.args);
+    final menu = {for (final m in await db.query('menu_items')) m['id'] as String: m};
     final rows = <String, Map<String, Object?>>{};
     for (final s in sold) {
       final uncosted = _int(s['uncosted_qty']);
       rows[s['id'] as String] = {
         'item_id': s['id'],
-        'name': s['name'],
-        'category': s['category'],
+        // What it's called now; the name at sale time if it's not in the menu.
+        'name': menu[s['id']]?['name'] ?? s['name'],
+        'category': menu[s['id']]?['category'] ?? s['category'],
         'quantity': _int(s['quantity']),
         'revenue': _money(_num(s['revenue'])),
         'gross_profit': uncosted == _int(s['quantity']) ? null : _money(_num(s['profit'])),
@@ -185,7 +188,7 @@ class RestaurantTools {
       };
     }
     // Active items with no sales count as zero (so "slowest sellers" finds them).
-    for (final m in await db.query('menu_items', where: 'is_active = 1')) {
+    for (final m in menu.values.where((m) => m['is_active'] == 1)) {
       final id = m['id'] as String;
       rows.putIfAbsent(id, () => {
             'item_id': id,
@@ -269,8 +272,10 @@ class RestaurantTools {
 
     Future<Map<String, (String, int)>> qty(DateRange r) async {
       final rows = await db.rawQuery('''
-        SELECT oi.menu_item_id AS id, MAX(oi.name) AS name, SUM(oi.quantity) AS q
+        SELECT oi.menu_item_id AS id, COALESCE(m.name, oi.name) AS name,
+               MAX(o.dateTime) AS last_sold, SUM(oi.quantity) AS q
         FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        LEFT JOIN menu_items m ON m.id = oi.menu_item_id
         WHERE o.dateTime >= ? AND o.dateTime < ? GROUP BY oi.menu_item_id
       ''', r.args);
       return {for (final x in rows) x['id'] as String: (x['name'] as String, _int(x['q']))};
@@ -368,12 +373,14 @@ class RestaurantTools {
     final ingredients = {
       for (final i in await KitchenRepository.ingredients(activeOnly: false)) i.id: i,
     };
+    final activeIngredients = {for (final i in await KitchenRepository.ingredients()) i.id};
     final recipe = [
       for (final l in await KitchenRepository.recipe(id))
         {
           'ingredient': ingredients[l.ingredientId]?.name ?? l.ingredientId,
           'quantity': l.quantity,
           'unit': ingredients[l.ingredientId]?.unit,
+          if (!activeIngredients.contains(l.ingredientId)) 'removed_from_kitchen': true,
         },
     ];
     final names = {for (final x in await db.query('menu_items')) x['id'] as String: x['name']};
@@ -530,12 +537,20 @@ class RestaurantTools {
     // when it was written, which differs for back-dated or imported orders).
     return {
       for (final r in await db.rawQuery('''
-        SELECT st.inventoryId AS id, -SUM(st.quantity) AS used
-        FROM stock_transactions st LEFT JOIN orders o ON o.id = st.order_id
-        WHERE st.item_kind = 'ingredient' AND st.type = 'sale'
-          AND COALESCE(o.dateTime, st.createdAt) >= ?
-          AND COALESCE(o.dateTime, st.createdAt) < ?
-        GROUP BY st.inventoryId
+        SELECT id, -SUM(quantity) AS used FROM (
+          -- CROSS JOIN makes SQLite start from the period's orders, and the
+          -- "+" makes it find their rows by order_id. Without them it reads
+          -- every sale row again for each order.
+          SELECT st.inventoryId AS id, st.quantity
+          FROM orders o CROSS JOIN stock_transactions st ON st.order_id = o.id
+          WHERE o.dateTime >= ?1 AND o.dateTime < ?2
+            AND +st.item_kind = 'ingredient' AND +st.type = 'sale'
+          UNION ALL
+          SELECT st.inventoryId, st.quantity FROM stock_transactions st
+          WHERE st.item_kind = 'ingredient' AND st.type = 'sale'
+            AND st.createdAt >= ?1 AND st.createdAt < ?2
+            AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = st.order_id)
+        ) GROUP BY id
       ''', [since, until]))
         r['id'] as String: _num(r['used']) / days.clamp(1, 14),
     };
@@ -617,6 +632,9 @@ class RestaurantTools {
     // so counting it would pull the average down.
     final n = _now();
     final today = DateTime(n.year, n.month, n.day);
+    if (date.isAfter(DateTime(n.year, n.month, n.day + 60))) {
+      throw ToolInputError('date must be within the next 60 days');
+    }
     final past = <DateTime>[];
     for (var w = 1; past.length < 4; w++) {
       final d = DateTime(date.year, date.month, date.day - 7 * w);

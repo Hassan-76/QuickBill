@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:quickbill/ai/assistant.dart';
 import 'package:quickbill/ai/restaurant_tools.dart';
+import 'package:quickbill/ai/suggestions.dart';
 import 'package:quickbill/services/database_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/test_db.dart';
@@ -125,6 +126,22 @@ void main() {
     await a.ask('q1');
     expect((await a.ask('q2')).text, 'Two');
     expect((sent[2]['messages'] as List).single['content'], 'q2');
+  });
+
+  test('a suggestion is never filed twice when the conversation gets too big', () async {
+    final propose = {
+      'type': 'tool_use', 'id': 'toolu_9', 'name': 'propose_price_change',
+      'input': {'item_id': '1', 'new_price': 700, 'reason': 'r'},
+    };
+    final a = make([
+      (200, _reply([{'type': 'text', 'text': 'hi'}], 'end_turn')),
+      (200, _reply([propose], 'tool_use')),
+      (413, {'error': {'code': 'too_large', 'message': 'Too large'}}),
+    ]);
+    await a.ask('hello');
+    expect((await a.ask('raise zinger to 700')).errorCode, 'too_large');
+    expect(sent, hasLength(3));
+    expect(await SuggestionRepository.pendingCount(), 1);
   });
 
   test('a server error is shown and the turn is undone', () async {

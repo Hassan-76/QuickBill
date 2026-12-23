@@ -74,8 +74,8 @@ void main() {
           SuggestionRepository.proposeDeal(name: 'Loss Maker', price: 690, items: {'1': 1, '18': 1}, reason: ''), 'below its cost');
     });
     test('refused: too many waiting', () async {
-      for (var i = 0; i < SuggestionRepository.maxPending; i++) {
-        await SuggestionRepository.proposePriceChange(itemId: '13', newPrice: 55 + i * 0.5, reason: '');
+      for (final m in (await MenuRepository.activeItems()).take(SuggestionRepository.maxPending)) {
+        await SuggestionRepository.proposePriceChange(itemId: m.id, newPrice: m.price * 1.1, reason: '');
       }
       await _expectRejected(_dealOk(), 'already waiting');
     });

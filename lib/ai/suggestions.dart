@@ -99,6 +99,7 @@ class SuggestionRepository {
     required Map<String, int> items,
     required String reason,
   }) async {
+    price = _paisa(price);
     final details = {'name': name.trim(), 'price': price, 'items': items};
     final check = await _checkDeal(details);
     if (!check.ok) throw SuggestionRejected(check.problems);
@@ -112,9 +113,16 @@ class SuggestionRepository {
     required double newPrice,
     required String reason,
   }) async {
+    newPrice = _paisa(newPrice);
     final item = await _menuItem(itemId);
     if (item == null) throw SuggestionRejected(['No menu item with id $itemId.']);
     final details = {'item_id': itemId, 'old_price': item.price, 'new_price': newPrice};
+    final waiting = (await list(status: SuggestionStatus.pending)).any((s) =>
+        s.type == SuggestionType.priceChange && s.details['item_id'] == itemId);
+    if (waiting) {
+      throw SuggestionRejected(['A price change for ${item.name} is already '
+          'waiting. The owner must approve or reject it first.']);
+    }
     final check = await _checkPrice(details);
     if (!check.ok) throw SuggestionRejected(check.problems);
     final s = await _insert(SuggestionType.priceChange,
@@ -375,8 +383,19 @@ class SuggestionRepository {
   }
 
   static double _round(num v) => (v * 100).round() / 100;
-  /// Whole amounts with thousands separators; no currency symbol, because
-  /// the symbol is a display setting (SettingsProvider.currencySymbol).
-  static String _fmt(num v) =>
-      v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+  /// A proposed price to 2 decimals, so the amount shown is the one applied.
+  static double _paisa(double v) => v.isFinite ? _round(v) : v;
+
+  static String _fmt(num v) => formatAmount(v);
+
+  /// Thousands separators, and decimals only when there are any. No currency
+  /// symbol, because that is a display setting
+  /// (SettingsProvider.currencySymbol).
+  static String formatAmount(num v) {
+    if (!v.isFinite) return 'an invalid amount';
+    final parts = v.toStringAsFixed(2).split('.');
+    final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    return parts[1] == '00' ? whole : '$whole.${parts[1]}';
+  }
 }
