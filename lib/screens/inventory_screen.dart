@@ -1019,7 +1019,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       tx.note,
                       style: GoogleFonts.inter(
                           fontSize: 12,
-                          fontStyle: FontStyle.italic,
                           color: cs.onSurface.withValues(alpha: 0.8)),
                     ),
                   ],

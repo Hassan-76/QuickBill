@@ -269,7 +269,6 @@ class ReceiptScreen extends StatelessWidget {
                         Text('Thank you! Please visit again.',
                             style: GoogleFonts.inter(
                                 fontSize: 12,
-                                fontStyle: FontStyle.italic,
                                 color: Colors.grey.shade600)),
                       ],
                     ),
